@@ -22,5 +22,9 @@ matplotlib>=3.8
 # SSE
 sse-starlette>=2.0.0
 
+# Фоновый расчёт: очередь RabbitMQ + статусы в PostgreSQL
+celery>=5.4
+psycopg[binary]>=3.2
+
 # Settings
 pydantic-settings>=2.0.0

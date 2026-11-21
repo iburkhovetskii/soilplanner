@@ -3,15 +3,18 @@ import { api } from '@/api/client'
 import { useTargetsStore } from '@/stores/targets'
 import { useResultsStore, type OptimizationResult } from '@/stores/results'
 
-interface StreamMessage {
-  type: string
-  message?: string
-  data?: OptimizationResult
-  objective?: number
-  solutions?: number
-  rotation_errors?: number
-  elapsed?: number
+/** Состояние фонового задания оптимизации (GET /api/jobs/{job_id}). */
+interface OptimizationJob {
+  job_id: string
+  status: 'queued' | 'running' | 'done' | 'failed'
+  attempts: number
+  result: OptimizationResult | null
+  error: string | null
 }
+
+const POLL_INTERVAL_MS = 2000
+// Сколько подряд неудачных опросов терпим (сетевые сбои бывают временными).
+const MAX_POLL_ERRORS = 5
 
 /**
  * Shared hook for running optimization.
@@ -51,41 +54,52 @@ export function useOptimizationRun() {
 
     let success = false
     try {
-      await api.streamOptimization(
-        {
-          crop_targets:
-            Object.keys(effectiveTargets).length > 0 ? effectiveTargets : null,
-          hard_ratio: hardRatio,
-          soft_ratio: softRatio,
-          planning_year: effectiveYear,
-          weight_compactness: weightCompactness,
-          weight_adjacency: weightAdjacency,
-          weight_factor_score: weightFactorScore,
-          field_overrides:
-            Object.keys(effectiveFieldOverrides).length > 0 ? effectiveFieldOverrides : null,
-          run_id: runId,
-        },
-        (msg: unknown) => {
-          const data = msg as StreamMessage
-          if (data.type === 'status') {
-            setStatusMessage(data.message || '')
-          } else if (data.type === 'progress') {
-            const errors = data.rotation_errors === undefined
-              ? ''
-              : `, ошибок севооборота: ${data.rotation_errors}`
-            setStatusMessage(
-              `Решение №${data.solutions ?? '?'} за ${data.elapsed ?? '?'} с${errors}, ` +
-              `цель ${data.objective}. Улучшаем...`,
-            )
-          } else if (data.type === 'result' && data.data) {
-            setResult(data.data)
+      const { job_id: jobId } = await api.post<{ job_id: string }>('/optimization/jobs', {
+        crop_targets:
+          Object.keys(effectiveTargets).length > 0 ? effectiveTargets : null,
+        hard_ratio: hardRatio,
+        soft_ratio: softRatio,
+        planning_year: effectiveYear,
+        weight_compactness: weightCompactness,
+        weight_adjacency: weightAdjacency,
+        weight_factor_score: weightFactorScore,
+        field_overrides:
+          Object.keys(effectiveFieldOverrides).length > 0 ? effectiveFieldOverrides : null,
+        run_id: runId,
+      })
+      const queuedMessage = `Задание ${jobId.slice(0, 8)} в очереди...`
+      setStatusMessage(queuedMessage)
+
+      // Опрашиваем статус задания, пока оно не завершится (done/failed).
+      let pollErrors = 0
+      while (true) {
+        await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS))
+        let job: OptimizationJob
+        try {
+          job = await api.get<OptimizationJob>(`/jobs/${jobId}`)
+          pollErrors = 0
+        } catch (err) {
+          if (++pollErrors >= MAX_POLL_ERRORS) throw err
+          continue
+        }
+        if (job.status === 'queued') {
+          setStatusMessage(queuedMessage)
+        } else if (job.status === 'running') {
+          setStatusMessage(`Расчёт плана... (попытка ${job.attempts})`)
+        } else if (job.status === 'done') {
+          // Неуспешный результат (план не найден) тоже кладём в стор —
+          // ResultsPage показывает причину по result.success === false.
+          if (job.result) {
+            setResult(job.result)
             success = true
-          } else if (data.type === 'error') {
-            setStatusMessage(`Ошибка: ${data.message}`)
-            setRunning(false)
+            if (!job.result.success) setStatusMessage(job.result.message || 'План не найден')
           }
-        },
-      )
+          break
+        } else {
+          setStatusMessage(`Ошибка: ${job.error ?? 'unknown'}`)
+          return false
+        }
+      }
     } catch (err) {
       setStatusMessage(`Ошибка: ${err instanceof Error ? err.message : 'unknown'}`)
       return false

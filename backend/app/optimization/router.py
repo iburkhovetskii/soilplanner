@@ -1,13 +1,10 @@
 """
-Optimization endpoint with SSE progress streaming.
+Расчёт плана (ядро для фонового воркера, см. app/jobs) и сохранённые результаты.
 """
-import asyncio
-import json
 import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.auth.router import get_current_user, User
@@ -27,14 +24,6 @@ from app.config import settings
 router = APIRouter(prefix="/api/optimization", tags=["optimization"])
 
 logger = logging.getLogger("soil_planner.runs")
-
-# Cache last result in memory
-_last_result: dict | None = None
-
-# Сериализуем расчёты: CP-SAT — CPU-bound, на малой VM (2 ядра) параллельные
-# прогоны забивают CPU и память. Один прогон за раз.
-_run_lock = asyncio.Lock()
-
 
 class OptimizationRequest(BaseModel):
     # Поддерживает два формата:
@@ -497,96 +486,6 @@ def _persist_result(result: dict, request: OptimizationRequest) -> None:
             logger.exception('Не удалось сохранить результат %s', run_id)
 
 
-# Интервал heartbeat (сек). Пока солвер считает, SSE-поток не должен «молчать»:
-# иначе обратный прокси (nginx proxy_read_timeout) или браузер рвут соединение,
-# и фронт показывает «network error». Должен быть заметно меньше
-# proxy_read_timeout на nginx (там 600с).
-_HEARTBEAT_SECONDS = 10
-
-
-def _sse(event: dict) -> str:
-    return f"data: {json.dumps(json_safe(event), ensure_ascii=False, allow_nan=False)}\n\n"
-
-
-@router.post("/run")
-async def run_optimization(
-    request: OptimizationRequest,
-    _user: User = Depends(get_current_user),
-):
-    """Run optimization with SSE progress streaming."""
-
-    async def event_stream():
-        loop = asyncio.get_running_loop()
-        # Очередь событий из рабочего потока солвера в этот (event-loop) поток.
-        q: asyncio.Queue = asyncio.Queue()
-        _SENTINEL = object()
-
-        def progress_cb(event: dict) -> None:
-            # Вызывается из рабочего потока (солвер). Переносим событие в loop
-            # потокобезопасно. Если loop уже закрыт (клиент отвалился) — игнор.
-            try:
-                loop.call_soon_threadsafe(q.put_nowait, event)
-            except RuntimeError:
-                pass
-
-        def run_blocking():
-            """Полный расчёт в рабочем потоке. Возвращает ('ok', result) либо
-            ('err', message). Результат сохраняем здесь же, чтобы он уцелел даже
-            если клиент отключился до конца стрима."""
-            global _last_result
-            try:
-                result = json_safe(_run_solver(request.model_dump(), progress_cb))
-                _last_result = result
-                try:
-                    _persist_result(result, request)
-                except Exception:
-                    logger.exception('Ошибка при сохранении результата')
-                return ('ok', result)
-            except Exception as e:
-                logger.exception('Оптимизация завершилась ошибкой')
-                return ('err', str(e))
-            finally:
-                loop.call_soon_threadsafe(q.put_nowait, _SENTINEL)
-
-        yield _sse({'type': 'status', 'message': 'Запуск оптимизации...'})
-
-        # Если уже идёт расчёт — сообщаем и ждём очереди (один прогон за раз).
-        if _run_lock.locked():
-            yield _sse({'type': 'status', 'message': 'Идёт другой расчёт, ожидание очереди...'})
-
-        async with _run_lock:
-            future = loop.run_in_executor(None, run_blocking)
-            # Дренируем события прогресса; на простое шлём heartbeat-комментарий,
-            # чтобы соединение не закрывалось по таймауту во время решения.
-            while True:
-                try:
-                    event = await asyncio.wait_for(q.get(), timeout=_HEARTBEAT_SECONDS)
-                except asyncio.TimeoutError:
-                    yield ": keepalive\n\n"
-                    continue
-                if event is _SENTINEL:
-                    break
-                yield _sse(event)
-            outcome, payload = await future
-
-        if outcome == 'err':
-            yield _sse({'type': 'error', 'message': payload})
-        else:
-            yield _sse({'type': 'result', 'data': payload})
-
-        yield "data: [DONE]\n\n"
-
-    return StreamingResponse(
-        event_stream(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
-
-
 @router.get("/results")
 async def list_saved_results(
     scope: str = "recent",  # "recent" — за последний час; "all" — все
@@ -615,10 +514,12 @@ async def get_saved_result(
 async def get_last_result(
     _user: User = Depends(get_current_user),
 ):
-    """Return cached last optimization result."""
-    if _last_result is None:
+    """Результат последнего завершённого фонового расчёта."""
+    from app.jobs.router import latest_done_result
+    result = latest_done_result()
+    if result is None:
         return {"success": False, "message": "No optimization results yet"}
-    return _last_result
+    return result
 
 
 class PlanGeoJsonRequest(BaseModel):
@@ -693,10 +594,12 @@ async def get_plan_geojson(
                 "message": "Геометрии не загружены (fields_catalog.parquet отсутствует)"}
 
     if source == "plan":
-        if _last_result is None or not _last_result.get('success'):
+        from app.jobs.router import latest_done_result
+        last = latest_done_result()
+        if not last or not last.get('success'):
             return {"type": "FeatureCollection", "features": [],
                     "message": "Нет последнего результата оптимизации"}
-        rows = _last_result['optimized_plan']
+        rows = last['optimized_plan']
     else:
         df_sev, *_ = get_all_data()
         df = df_sev[df_sev['year'] == planning_year].dropna(subset=['field_id']).drop_duplicates('field_id')

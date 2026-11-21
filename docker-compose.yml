@@ -1,18 +1,75 @@
+x-backend: &backend
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  image: soilplanner-backend:dev
+  volumes:
+    - ./backend:/app
+    # Логи и результаты — на хост, чтобы переживали пересборку образа
+    - ./backend/logs:/app/logs
+    - ./backend/results:/app/results
+    # Справочники заказчика (не в git): SOIL_DATA_DIR=/путь/к/data docker compose up
+    - ${SOIL_DATA_DIR:-./backend/data}:/app/data:ro
+  env_file:
+    - path: .env
+      required: false
+  environment: &backend-env
+    DATABASE_URL: postgresql://${POSTGRES_USER:-soil}:${POSTGRES_PASSWORD:-soil}@postgres:5432/soil
+    CELERY_BROKER_URL: amqp://${RABBITMQ_USER:-soil}:${RABBITMQ_PASSWORD:-soil}@rabbitmq:5672//
+  depends_on:
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
 services:
   backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
+    <<: *backend
     ports:
       - "8000:8000"
-    volumes:
-      - ./backend:/app
-      # Логи и результаты — на хост, чтобы переживали пересборку образа
-      - ./backend/logs:/app/logs
-      - ./backend/results:/app/results
-    env_file:
-      - .env
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Расчётный воркер: один процесс на контейнер (--pool=solo), параллельность —
+  # числом контейнеров (docker compose up --scale worker=N). Без restart, чтобы
+  # внедрённый сбой (FAULT) было видно.
+  worker:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      FAULT: ${FAULT:-}
+      SOLVE_DELAY_SEC: ${SOLVE_DELAY_SEC:-0}
+    command: celery -A app.jobs.celery_app worker --pool=solo -Q solve --loglevel=INFO
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: soil
+      POSTGRES_USER: ${POSTGRES_USER:-soil}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-soil}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-soil} -d soil"]
+      interval: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    hostname: rabbitmq  # имя узла = каталог данных, стабильно между пересозданиями
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-soil}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-soil}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 20
 
   frontend:
     build:
@@ -28,3 +85,7 @@ services:
     command: pnpm dev --host
     depends_on:
       - backend
+
+volumes:
+  pgdata:
+  rabbitmq:
