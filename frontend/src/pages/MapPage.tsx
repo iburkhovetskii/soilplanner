@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { MapContainer, TileLayer, GeoJSON, AttributionControl, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { PathOptions, StyleFunction } from 'leaflet'
@@ -87,9 +87,15 @@ function FitToFirstField({ data, source }: { data: PlanFeatureCollection | null;
 }
 
 export default function MapPage() {
+  const [search] = useSearchParams()
+  const runId = search.get('run_id')
+  return <PlanMap key={runId} runId={runId} />
+}
+
+function PlanMap({ runId }: { runId: string | null }) {
   const { data: years } = useYears()
   const { data: cropColors } = useCropColors()
-  const [source, setSource] = useState<Source>('history')
+  const [source, setSource] = useState<Source>(runId ? 'plan' : 'history')
   const [year, setYear] = useState<number | null>(null)
   const [fileData, setFileData] = useState<PlanFeatureCollection | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
@@ -111,10 +117,7 @@ export default function MapPage() {
   // Эффективный год для запроса (с фолбэком, пока years ещё не загрузились)
   const effectiveYear = year ?? 2025
   // Для source='file' не дёргаем backend — данные уже в fileData
-  const enabledSource = source === 'file' ? 'history' : source
-  const { data: fetchedData, isLoading, isError, error } = usePlanGeoJson(
-    enabledSource, effectiveYear,
-  )
+  const { data: fetchedData, dataUpdatedAt, isLoading, isError, error } = usePlanGeoJson(source, effectiveYear, runId)
   const data = source === 'file' ? fileData : fetchedData
 
   const handleFile = async (file: File) => {
@@ -236,7 +239,7 @@ export default function MapPage() {
         <div>
           <h2 className="text-2xl font-bold text-stone-900">Карта плана</h2>
           <p className="mt-1 text-sm text-stone-500">
-            {source === 'plan'
+            {runId ? `Расчёт ${runId}` : source === 'plan'
               ? `План за ${effectiveYear} (последний прогон оптимизатора)`
               : source === 'history'
                 ? `Факт за ${effectiveYear} год`
@@ -244,6 +247,12 @@ export default function MapPage() {
           </p>
         </div>
 
+        {runId ? (
+          <div className="flex gap-4 text-sm text-primary-700">
+            <Link className="underline" to={`/results?run_id=${encodeURIComponent(runId)}`}>К результату</Link>
+            <Link className="underline" to="/map">К общей карте</Link>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-medium text-stone-500">Источник</label>
@@ -327,6 +336,7 @@ export default function MapPage() {
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {fileError && (
@@ -349,13 +359,19 @@ export default function MapPage() {
 
       {isLoading && <LoadingSpinner />}
       {isError && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          Ошибка загрузки: {String(error)}
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {runId ? `Не удалось открыть карту расчёта ${runId}. Проверьте ссылку или выберите расчёт в истории.`
+            : `Ошибка загрузки: ${String(error)}`}
         </div>
       )}
 
       {/* Empty state */}
-      {isEmpty && source === 'plan' && (
+      {isEmpty && runId && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Для полей этого расчёта отсутствуют контуры в загруженном справочнике.
+        </p>
+      )}
+      {isEmpty && source === 'plan' && !runId && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
           <p className="font-medium">Оптимизация ещё не запускалась.</p>
           <p className="mt-1 text-amber-800">
@@ -411,7 +427,7 @@ export default function MapPage() {
                 // style в react-leaflet применяется только при монтировании
                 // слоя, поэтому её готовность входит в key — иначе поля
                 // остались бы серыми до перезагрузки страницы.
-                key={`${source}-${effectiveYear}-${fileName}-${cropColors ? 'palette' : 'raw'}`}
+                key={`${source}-${effectiveYear}-${fileName}-${dataUpdatedAt}-${cropColors ? 'palette' : 'raw'}`}
                 data={data as any}
                 style={style as any}
                 onEachFeature={onEachFeature}

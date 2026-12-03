@@ -1,9 +1,9 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useTargetsStore } from '@/stores/targets'
 import { useResultsStore, type RunMeta, type OptimizationResult } from '@/stores/results'
 import { api } from '@/api/client'
-import { useSavedResults, type SavedResultMeta } from '@/hooks/useData'
+import { getSavedResult, useSavedResult, useSavedResults, type SavedResultMeta } from '@/hooks/useData'
 import MetricCard from '@/components/shared/MetricCard'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, Cell,
@@ -80,14 +80,33 @@ function describeValidationError(e: Record<string, unknown>): string {
 }
 
 export default function ResultsPage() {
-  const { cropTargets, hardRatio, softRatio, weightAdjacency } =
-    useTargetsStore()
-  const { result, runMeta, setResult, setRunMeta } = useResultsStore()
+  const [search] = useSearchParams()
+  const runId = search.get('run_id')
+  const lastSuccessfulId = useResultsStore((s) => s.result?.success ? s.runMeta?.runId : null)
+  if (!runId && lastSuccessfulId) {
+    return <Navigate to={`/results?run_id=${encodeURIComponent(lastSuccessfulId)}`} replace />
+  }
+  return <ResultView key={runId} runId={runId} />
+}
+
+function ResultView({ runId }: { runId: string | null }) {
+  const form = useTargetsStore()
+  const current = useResultsStore()
+  const selected = useSavedResult(runId)
+  const result = runId ? selected.data?.result : current.result
+  const savedMeta = selected.data?.meta
+  const runMeta = useMemo(
+    () => runId ? (savedMeta ? metaToRunMeta(savedMeta) : null) : current.runMeta,
+    [runId, savedMeta, current.runMeta],
+  )
+  const hardRatio = runId ? savedMeta?.hard_ratio : form.hardRatio
+  const softRatio = runId ? savedMeta?.soft_ratio : form.softRatio
+  const weightAdjacency = runId ? savedMeta?.weight_adjacency : form.weightAdjacency
 
   const [scope, setScope] = useState<'recent' | 'all'>('recent')
-  const [listOpen, setListOpen] = useState(false)
+  const [listOpen, setListOpen] = useState(!runId && !result)
   const [query, setQuery] = useState('')
-  const { data: savedResults, isLoading: savedLoading } = useSavedResults(scope)
+  const { data: savedResults, isLoading: savedLoading, isError: savedError } = useSavedResults(scope)
 
   const filteredSaved = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -99,21 +118,9 @@ export default function ResultsPage() {
     )
   }, [savedResults, query])
 
-  // Показать сохранённый результат прямо на странице
-  const showSaved = async (id: string) => {
-    const data = await api.get<{ meta: SavedResultMeta; result: OptimizationResult }>(
-      `/optimization/results/${id}`,
-    )
-    setResult(data.result)
-    setRunMeta(metaToRunMeta(data.meta))
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
   // Скачать сохранённый результат в Excel
   const downloadSaved = async (meta: SavedResultMeta) => {
-    const data = await api.get<{ meta: SavedResultMeta; result: OptimizationResult }>(
-      `/optimization/results/${meta.run_id}`,
-    )
+    const data = await getSavedResult(meta.run_id)
     const r = data.result
     if (!r.optimized_plan || !r.crop_targets) return
     const blob = await api.postBlob('/export/excel', {
@@ -168,7 +175,7 @@ export default function ResultsPage() {
       setImgBlob(null); setImgUrl(null); setImgError(null)
       return
     }
-    setImgLoading(true); setImgError(null)
+    setImgBlob(null); setImgUrl(null); setImgLoading(true); setImgError(null)
     api.postBlob('/export/plan-image', {
       optimized_plan: plan,
       farm: imgFarm || null,
@@ -211,20 +218,25 @@ export default function ResultsPage() {
             <span className="text-xs text-stone-400">
               ID запуска: {runMeta.runId} · {fmtDateTime(runMeta.runAt)}
             </span>
+            {result?.success && (
+              <Link to={`/map?run_id=${encodeURIComponent(runMeta.runId)}`} className="text-primary-700 underline">
+                Открыть интерактивную карту
+              </Link>
+            )}
           </div>
         </div>
       )}
 
       {/* Parameters */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <MetricCard title="Жёсткий минимум" value={`${Math.round(hardRatio * 100)}%`} />
-        <MetricCard title="Мягкий целевой" value={`${Math.round(softRatio * 100)}%`} />
+      {runMeta && <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <MetricCard title="Жёсткий минимум" value={hardRatio == null ? '—' : `${Math.round(hardRatio * 100)}%`} />
+        <MetricCard title="Мягкий целевой" value={softRatio == null ? '—' : `${Math.round(softRatio * 100)}%`} />
         <MetricCard
           title="Хозяйств"
-          value={(runMeta?.farms.length ?? Object.keys(cropTargets).length) || '—'}
+          value={runMeta.farms.length || '—'}
         />
-        <MetricCard title="Гео-кучность" value={weightAdjacency > 0 ? 'Вкл' : 'Выкл'} />
-      </div>
+        <MetricCard title="Гео-кучность" value={weightAdjacency == null ? '—' : weightAdjacency > 0 ? 'Вкл' : 'Выкл'} />
+      </div>}
 
       {/* Сохранённые результаты — выпадающий список с поиском */}
       <div className="rounded-xl border border-stone-200 bg-white">
@@ -285,6 +297,8 @@ export default function ResultsPage() {
             <div className="max-h-72 overflow-y-auto border-t border-stone-100">
               {savedLoading ? (
                 <p className="p-4 text-sm text-stone-400">Загрузка…</p>
+              ) : savedError ? (
+                <p role="alert" className="p-4 text-sm text-red-700">Не удалось загрузить историю расчётов.</p>
               ) : filteredSaved.length > 0 ? (
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-stone-50">
@@ -300,7 +314,10 @@ export default function ResultsPage() {
                   <tbody className="divide-y divide-stone-100">
                     {filteredSaved.map((m) => (
                       <tr key={m.run_id} className="hover:bg-stone-50">
-                        <td className="px-4 py-2 text-stone-800">{farmLabel(metaToRunMeta(m))}</td>
+                        <td className="px-4 py-2 text-stone-800">
+                          {farmLabel(metaToRunMeta(m))}
+                          <div className="text-xs text-stone-500">{m.run_id}</div>
+                        </td>
                         <td className="px-4 py-2 text-stone-500">{fmtDateTime(Date.parse(m.created_at))}</td>
                         <td className="px-4 py-2 text-right text-stone-600">{m.planning_year}</td>
                         <td className="px-4 py-2 text-right text-stone-600">{m.n_fields ?? '—'}</td>
@@ -309,13 +326,13 @@ export default function ResultsPage() {
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex justify-end gap-1">
-                            <button
-                              onClick={() => showSaved(m.run_id)}
+                            <Link
+                              to={`/results?run_id=${encodeURIComponent(m.run_id)}`}
                               title="Показать на странице"
                               className="flex items-center gap-1 rounded-md border border-stone-300 px-2 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50"
                             >
                               <Eye className="h-3.5 w-3.5" /> Показать
-                            </button>
+                            </Link>
                             <button
                               onClick={() => downloadSaved(m)}
                               title="Скачать Excel"
@@ -724,7 +741,15 @@ export default function ResultsPage() {
         </div>
       )}
 
-      {!result && (
+      {runId && selected.isLoading && (
+        <p role="status" className="text-sm text-stone-500">Загрузка расчёта {runId}…</p>
+      )}
+      {runId && selected.isError && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Не удалось открыть расчёт {runId}. Проверьте ссылку или выберите расчёт в истории.
+        </p>
+      )}
+      {!runId && !result && (
         <div className="rounded-xl border border-stone-200 bg-white p-12 text-center">
           <p className="text-stone-400">
             Постройте план на странице «Планирование одного хозяйства» или откройте

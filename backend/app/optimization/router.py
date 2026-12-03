@@ -2,13 +2,13 @@
 Расчёт плана (ядро для фонового воркера, см. app/jobs) и сохранённые результаты.
 """
 import logging
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth.router import get_current_user, User
 from app.core.data_loader import get_all_data
+from app.core import run_store
 from app.core.helpers import extract_crop_targets, json_safe
 from app.core.chemical import analyze_original_chemical_violations
 from app.core.constants import (
@@ -47,9 +47,8 @@ class OptimizationRequest(BaseModel):
     # {field_id: нецелевая_категория} — поля, исключённые из планирования вручную.
     # Не участвуют в солвере, но попадают в итоговый план с этой категорией.
     field_overrides: dict | None = None
-    # Идентификатор запуска (генерится фронтом). Под ним результат сохраняется
-    # на диск и показывается в списке «недавних».
-    run_id: str | None = None
+    # Необязательный внешний ID. По умолчанию API использует UUID задания.
+    run_id: str | None = Field(None, max_length=128, pattern=r"^[\w-]+(?:\.[\w-]+)*$")
 
 
 def _run_solver_single_farm(
@@ -458,52 +457,22 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
     }
 
 
-def _persist_result(result: dict, request: OptimizationRequest) -> None:
-    """Сохранить успешный результат на диск + записать строку в лог."""
-    from app.core import run_store
-    from app.core.helpers import normalize_crop_targets
-    import uuid
-
-    run_id = request.run_id or uuid.uuid4().hex[:8]
-    targets_nested, _ = normalize_crop_targets(result.get('crop_targets') or {})
-    farms = list(targets_nested.keys())
-    n_farms = len([f for f in farms if f and f != '_global'])
-    info = result.get('result_info') or {}
-    logger.info(
-        'Прогон %s: хозяйств=%s, год=%s, успех=%s, статус=%s, objective=%s, дефицит=%s%%, время=%sс',
-        run_id, n_farms, request.planning_year,
-        result.get('success'), info.get('status'), info.get('objective_value'),
-        info.get('deficit_total_percent'), info.get('solve_time'),
-    )
-    if result.get('success'):
-        try:
-            run_store.save_result(
-                result, run_id=run_id, farms=farms,
-                planning_year=request.planning_year,
-                created_at=datetime.now(timezone.utc),
-            )
-        except Exception:
-            logger.exception('Не удалось сохранить результат %s', run_id)
-
-
 @router.get("/results")
-async def list_saved_results(
+def list_saved_results(
     scope: str = "recent",  # "recent" — за последний час; "all" — все
     _user: User = Depends(get_current_user),
 ):
     """Список сохранённых результатов (meta), новые сверху."""
-    from app.core import run_store
     within = 1.0 if scope == "recent" else None
     return run_store.list_results(within_hours=within)
 
 
 @router.get("/results/{run_id}")
-async def get_saved_result(
+def get_saved_result(
     run_id: str,
     _user: User = Depends(get_current_user),
 ):
     """Полный сохранённый результат ({meta, result}) по run_id."""
-    from app.core import run_store
     data = run_store.load_result(run_id)
     if not data:
         raise HTTPException(status_code=404, detail="Результат не найден")
@@ -577,9 +546,10 @@ async def post_plan_geojson(
 
 
 @router.get("/plan-geojson")
-async def get_plan_geojson(
+def get_plan_geojson(
     source: str = "plan",  # "plan" — последний план; "history" — факт planning_year
     planning_year: int = 2026,
+    run_id: str | None = None,
     _user: User = Depends(get_current_user),
 ):
     """
@@ -588,6 +558,12 @@ async def get_plan_geojson(
     """
     from app.core.data_loader import load_field_geometries, get_all_data
 
+    saved = None
+    if source == "plan" and run_id is not None:
+        saved = run_store.load_result(run_id)
+        if saved is None:
+            raise HTTPException(status_code=404, detail="Результат не найден")
+
     geoms = load_field_geometries()
     if not geoms:
         return {"type": "FeatureCollection", "features": [],
@@ -595,7 +571,7 @@ async def get_plan_geojson(
 
     if source == "plan":
         from app.jobs.router import latest_done_result
-        last = latest_done_result()
+        last = saved["result"] if saved is not None else latest_done_result()
         if not last or not last.get('success'):
             return {"type": "FeatureCollection", "features": [],
                     "message": "Нет последнего результата оптимизации"}

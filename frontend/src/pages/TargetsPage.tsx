@@ -38,8 +38,8 @@ export default function TargetsPage() {
   const { run: runOptimization, isRunning, statusMessage } = useOptimizationRun()
 
   const handleRunAndNavigate = async () => {
-    const ok = await runOptimization()
-    if (ok) navigate('/results')
+    const resultUrl = await runOptimization()
+    if (resultUrl) navigate(resultUrl)
   }
 
   const isError = statusMessage.toLowerCase().startsWith('ошибка')

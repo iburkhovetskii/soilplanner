@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/api/client'
+import type { OptimizationResult } from '@/stores/results'
 
 interface FieldRecord {
   field_id: string
@@ -254,11 +255,15 @@ export interface PlanFeatureCollection {
   message?: string
 }
 
-export function usePlanGeoJson(source: 'plan' | 'history' = 'plan', planningYear = 2026) {
+export function usePlanGeoJson(source: 'plan' | 'history' | 'file', planningYear: number, runId: string | null) {
+  const params = new URLSearchParams({ source })
+  if (source === 'history') params.set('planning_year', String(planningYear))
+  if (runId) params.set('run_id', runId)
   return useQuery<PlanFeatureCollection>({
-    queryKey: ['plan-geojson', source, planningYear],
-    queryFn: () =>
-      api.get(`/optimization/plan-geojson?source=${source}&planning_year=${planningYear}`),
+    queryKey: ['plan-geojson', params.toString()],
+    queryFn: () => api.get(`/optimization/plan-geojson?${params}`),
+    enabled: source !== 'file',
+    staleTime: source === 'plan' && !runId ? 0 : undefined,
   })
 }
 
@@ -273,6 +278,23 @@ export interface SavedResultMeta {
   n_fields?: number
   /** Балл факторов СПП, взвешенный по гектарам. Нет у прогонов до внедрения модели. */
   factor_score_area_avg?: number | null
+  hard_ratio?: number | null
+  soft_ratio?: number | null
+  weight_adjacency?: number | null
+}
+
+export function getSavedResult(runId: string) {
+  return api.get<{ meta: SavedResultMeta; result: OptimizationResult }>(
+    `/optimization/results/${encodeURIComponent(runId)}`,
+  )
+}
+
+export function useSavedResult(runId: string | null) {
+  return useQuery({
+    queryKey: ['saved-result', runId],
+    queryFn: () => getSavedResult(runId!),
+    enabled: !!runId,
+  })
 }
 
 /** Список сохранённых результатов: scope='recent' (за час) | 'all'. */

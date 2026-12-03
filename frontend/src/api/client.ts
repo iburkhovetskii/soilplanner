@@ -5,7 +5,8 @@ const BASE_URL = `${APP_BASE}/api`
 
 function redirectToLogin(): void {
   localStorage.removeItem('auth-token')
-  window.location.href = `${APP_BASE}/login`
+  // ProtectedRoute сохранит текущую ссылку на расчёт для возврата после входа.
+  window.location.reload()
 }
 
 class ApiClient {

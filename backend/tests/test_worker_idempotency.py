@@ -9,6 +9,7 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from app.jobs import db, tasks
+from app.core import run_store
 
 
 @pytest.fixture
@@ -41,7 +42,6 @@ def fake_solve(monkeypatch):
         return {"success": True, "call": len(calls)}
 
     monkeypatch.setattr(tasks, "solve", solve)
-    monkeypatch.setattr(tasks, "_save_to_run_store", lambda *a: None)
     return calls
 
 
@@ -56,6 +56,10 @@ def test_redelivery_keeps_single_effect(job_id, fake_solve):
     assert second["process_count"] == 1
     assert second["result"] == first["result"] == {"success": True, "call": 1}
     assert len(fake_solve) == 1                             # повтор не пересчитывал
+    saved = run_store.load_result(second["run_id"])
+    assert saved["result"] == first["result"]
+    assert saved["meta"]["planning_year"] == 2027
+    assert sum(m["run_id"] == second["run_id"] for m in run_store.list_results()) == 1
 
 
 def test_concurrent_commit_is_detected_as_duplicate(job_id, monkeypatch):
@@ -70,7 +74,6 @@ def test_concurrent_commit_is_detected_as_duplicate(job_id, monkeypatch):
         return {"by": "this"}
 
     monkeypatch.setattr(tasks, "solve", solve)
-    monkeypatch.setattr(tasks, "_save_to_run_store", lambda *a: None)
     tasks.solve_plan.apply(args=[job_id], task_id=job_id)
 
     job = _job(job_id)

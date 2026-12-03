@@ -18,8 +18,7 @@ const MAX_POLL_ERRORS = 5
 
 /**
  * Shared hook for running optimization.
- * Используется как на TargetsPage (кнопка "Запустить оптимизацию"), так и на ResultsPage.
- * Возвращает run() — async-функция запуска; статус и результат хранятся в useResultsStore.
+ * Возвращает адрес результата после завершения задания.
  */
 export function useOptimizationRun() {
   const {
@@ -35,7 +34,7 @@ export function useOptimizationRun() {
       planningYearOverride?: number
       fieldOverridesOverride?: Record<string, string>
     },
-  ): Promise<boolean> => {
+  ): Promise<string | null> => {
     setRunning(true)
     setStatusMessage('Запуск оптимизации...')
 
@@ -43,18 +42,9 @@ export function useOptimizationRun() {
     const effectiveYear = overrides?.planningYearOverride ?? planningYear ?? 2026
     const effectiveFieldOverrides = overrides?.fieldOverridesOverride ?? {}
 
-    // Контекст запуска: хозяйства из целей, год, уникальный id и время.
-    const runId = makeRunId()
-    setRunMeta({
-      runId,
-      runAt: Date.now(),
-      planningYear: effectiveYear,
-      farms: Object.keys(effectiveTargets),
-    })
-
-    let success = false
+    const runAt = Date.now()
     try {
-      const { job_id: jobId } = await api.post<{ job_id: string }>('/optimization/jobs', {
+      const { job_id: jobId, run_id: runId } = await api.post<{ job_id: string; run_id: string }>('/optimization/jobs', {
         crop_targets:
           Object.keys(effectiveTargets).length > 0 ? effectiveTargets : null,
         hard_ratio: hardRatio,
@@ -65,7 +55,6 @@ export function useOptimizationRun() {
         weight_factor_score: weightFactorScore,
         field_overrides:
           Object.keys(effectiveFieldOverrides).length > 0 ? effectiveFieldOverrides : null,
-        run_id: runId,
       })
       const queuedMessage = `Задание ${jobId.slice(0, 8)} в очереди...`
       setStatusMessage(queuedMessage)
@@ -90,26 +79,25 @@ export function useOptimizationRun() {
           // Неуспешный результат (план не найден) тоже кладём в стор —
           // ResultsPage показывает причину по result.success === false.
           if (job.result) {
+            setRunMeta({ runId, runAt, planningYear: effectiveYear, farms: Object.keys(effectiveTargets) })
             setResult(job.result)
-            success = true
             if (!job.result.success) setStatusMessage(job.result.message || 'План не найден')
+            return job.result.success ? `/results?run_id=${encodeURIComponent(runId)}` : '/results'
           }
           break
         } else {
           setStatusMessage(`Ошибка: ${job.error ?? 'unknown'}`)
-          return false
+          return null
         }
       }
     } catch (err) {
       setStatusMessage(`Ошибка: ${err instanceof Error ? err.message : 'unknown'}`)
-      return false
+      return null
     } finally {
       setRunning(false)
     }
-    if (!success) {
-      setStatusMessage('Расчёт закончился, но ответ не удалось прочитать')
-    }
-    return success
+    setStatusMessage('Расчёт закончился, но ответ не удалось прочитать')
+    return null
   }, [
     cropTargets,
     planningYear,
@@ -125,11 +113,4 @@ export function useOptimizationRun() {
   ])
 
   return { run, isRunning, statusMessage }
-}
-
-/** Короткий уникальный id запуска (8 hex-символов). */
-function makeRunId(): string {
-  const c = globalThis.crypto
-  if (c?.randomUUID) return c.randomUUID().slice(0, 8)
-  return Math.random().toString(16).slice(2, 10)
 }

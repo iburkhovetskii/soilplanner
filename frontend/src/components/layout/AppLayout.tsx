@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { Outlet, NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/auth'
 import { Map, MapPinned, Target, LogOut, Menu, Wheat, Building2, SlidersHorizontal } from 'lucide-react'
@@ -17,6 +17,8 @@ export default function AppLayout() {
   const logout = useAuthStore((s) => s.logout)
   const username = useAuthStore((s) => s.username)
   const navigate = useNavigate()
+  const [search] = useSearchParams()
+  const runId = search.get('run_id')
 
   const handleLogout = () => {
     logout()
@@ -51,7 +53,8 @@ export default function AppLayout() {
           {navItems.map((item) => (
             <NavLink
               key={item.to}
-              to={item.to}
+              to={runId && (item.to === '/results' || item.to === '/map')
+                ? `${item.to}?run_id=${encodeURIComponent(runId)}` : item.to}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
                 `sidebar-link ${isActive ? 'sidebar-link-active' : 'sidebar-link-inactive'}`
