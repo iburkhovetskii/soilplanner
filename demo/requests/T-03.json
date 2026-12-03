@@ -1,0 +1,14 @@
+{
+  "planning_year": 2026,
+  "crop_targets": {
+    "Учебное хозяйство": {
+      "Яр.пшеница мягкая": 40,
+      "Горох": 200
+    }
+  },
+  "hard_ratio": 0.9,
+  "soft_ratio": 1,
+  "weight_compactness": 0,
+  "weight_adjacency": 2,
+  "weight_factor_score": 3
+}
