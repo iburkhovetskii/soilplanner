@@ -8,11 +8,9 @@ message_id в processed_messages. Повторная доставка (сбой 
 import logging
 import os
 import socket
-import time
 
 from psycopg.types.json import Jsonb
 
-from app.config import settings
 from app.jobs import db
 from app.jobs.celery_app import celery_app
 
@@ -25,19 +23,10 @@ def _log(event: str, job_id: str, **fields) -> None:
     logger.info("event=%s job_id=%s worker_id=%s %s", event, job_id, WORKER_ID, extra)
 
 
-def _crash_if(fault: str, job_id: str) -> None:
-    if settings.fault == fault:
-        _log("crash_injected", job_id, fault=fault)
-        logging.shutdown()
-        os._exit(1)
-
-
 def solve(params: dict) -> dict:
     """Расчётное ядро: данные плана → раскладка (без HTTP и БД)."""
     from app.core.helpers import json_safe
     from app.optimization.router import _run_solver
-    if settings.solve_delay_sec:
-        time.sleep(settings.solve_delay_sec)
     return json_safe(_run_solver(params))
 
 
@@ -67,7 +56,6 @@ def solve_plan(self, job_id: str) -> None:
         _log("duplicate", job_id, redelivered=redelivered, attempt=attempt)
         return
     _log("started", job_id, redelivered=redelivered, attempt=attempt)
-    _crash_if("crash_before_commit", job_id)
 
     try:
         result = solve(job["params"])
@@ -106,7 +94,6 @@ def solve_plan(self, job_id: str) -> None:
     _log("committed", job_id, redelivered=redelivered, attempt=attempt,
          success=result.get("success"))
     _save_to_run_store(result, job["params"])
-    _crash_if("crash_after_commit", job_id)
 
 
 def _save_to_run_store(result: dict, params: dict) -> None:

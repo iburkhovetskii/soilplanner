@@ -13,7 +13,7 @@ x-backend: &backend
   env_file:
     - path: .env
       required: false
-  environment: &backend-env
+  environment:
     DATABASE_URL: postgresql://${POSTGRES_USER:-soil}:${POSTGRES_PASSWORD:-soil}@postgres:5432/soil
     CELERY_BROKER_URL: amqp://${RABBITMQ_USER:-soil}:${RABBITMQ_PASSWORD:-soil}@rabbitmq:5672//
   depends_on:
@@ -30,14 +30,10 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   # Расчётный воркер: один процесс на контейнер (--pool=solo), параллельность —
-  # числом контейнеров (docker compose up --scale worker=N). Без restart, чтобы
-  # внедрённый сбой (FAULT) было видно.
+  # числом контейнеров (docker compose up --scale worker=N).
   worker:
     <<: *backend
-    environment:
-      <<: *backend-env
-      FAULT: ${FAULT:-}
-      SOLVE_DELAY_SEC: ${SOLVE_DELAY_SEC:-0}
+    restart: on-failure
     command: celery -A app.jobs.celery_app worker --pool=solo -Q solve --loglevel=INFO
 
   postgres:
