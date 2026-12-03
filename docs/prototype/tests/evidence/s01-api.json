@@ -1,0 +1,120 @@
+{
+  "scenario_id": "S-01",
+  "checked_via": "HTTP через прокси веб-клиента и отдельный Celery-воркер",
+  "base_commit": "8e04ed2",
+  "farm": "Учебное хозяйство",
+  "planning_year": 2026,
+  "field_area_ha": 40,
+  "history_map": {
+    "DEMO-01": "Яр.пшеница мягкая",
+    "DEMO-02": "Яр.пшеница мягкая",
+    "DEMO-03": "Яр.пшеница мягкая",
+    "DEMO-04": "Горох",
+    "DEMO-05": "Горох",
+    "DEMO-06": "Яр.пшеница мягкая"
+  },
+  "default_targets_ha": {
+    "Яр.пшеница мягкая": 160.0,
+    "Горох": 80.0
+  },
+  "runs": {
+    "T-01": {
+      "request": "demo/requests/T-01.json",
+      "run_id": "fcda0355",
+      "job_id": "cce59f0b-bfc9-4035-9ae5-830e1c06e18d",
+      "enqueue_http": 202,
+      "job_status": "done",
+      "finished_at": "2026-12-03T13:39:00.694985+00:00",
+      "attempts": 1,
+      "process_count": 1,
+      "success": true,
+      "solver_status": "OPTIMAL",
+      "comparison": [
+        {
+          "farm": "Учебное хозяйство",
+          "actual": 160.0,
+          "target": 160,
+          "culture": "Яр.пшеница мягкая",
+          "percent": 100.0
+        },
+        {
+          "farm": "Учебное хозяйство",
+          "actual": 80.0,
+          "target": 80,
+          "culture": "Горох",
+          "percent": 100.0
+        }
+      ],
+      "validation": {
+        "errors": [],
+        "is_valid": true
+      },
+      "plan_map": {
+        "DEMO-02": "Яр.пшеница мягкая",
+        "DEMO-05": "Горох",
+        "DEMO-01": "Яр.пшеница мягкая",
+        "DEMO-03": "Яр.пшеница мягкая",
+        "DEMO-04": "Яр.пшеница мягкая",
+        "DEMO-06": "Горох"
+      }
+    },
+    "T-02": {
+      "request": "demo/requests/T-02.json",
+      "run_id": "3964c088",
+      "job_id": "6f34a94a-db32-4208-8513-db80d5d0cb77",
+      "enqueue_http": 202,
+      "job_status": "done",
+      "finished_at": "2026-12-03T13:39:01.108397+00:00",
+      "attempts": 1,
+      "process_count": 1,
+      "success": true,
+      "solver_status": "OPTIMAL",
+      "comparison": [
+        {
+          "farm": "Учебное хозяйство",
+          "actual": 160.0,
+          "target": 160,
+          "culture": "Горох",
+          "percent": 100.0
+        },
+        {
+          "farm": "Учебное хозяйство",
+          "actual": 80.0,
+          "target": 80,
+          "culture": "Яр.пшеница мягкая",
+          "percent": 100.0
+        }
+      ],
+      "validation": {
+        "errors": [],
+        "is_valid": true
+      },
+      "plan_map": {
+        "DEMO-02": "Яр.пшеница мягкая",
+        "DEMO-05": "Горох",
+        "DEMO-01": "Яр.пшеница мягкая",
+        "DEMO-03": "Горох",
+        "DEMO-04": "Горох",
+        "DEMO-06": "Горох"
+      }
+    },
+    "T-03": {
+      "request": "demo/requests/T-03.json",
+      "run_id": "5baa04e9",
+      "job_id": "777b3ec6-d0ed-4181-a5f8-b09c0dad0805",
+      "enqueue_http": 202,
+      "job_status": "done",
+      "finished_at": "2026-12-03T13:39:01.609321+00:00",
+      "attempts": 1,
+      "process_count": 1,
+      "success": false,
+      "solver_status": "INFEASIBLE",
+      "message": "Все хозяйства завершились без решения (1). Учебное хозяйство: Жёсткие запреты по химии или предшественнику не оставляют допустимого назначения культур.",
+      "in_successful_history": false
+    }
+  },
+  "history_after_two_jobs": [
+    "fcda0355",
+    "3964c088"
+  ]
+}
