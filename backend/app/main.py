@@ -16,6 +16,7 @@ from app.data.router import router as data_router
 from app.optimization.router import router as optimization_router
 from app.export.router import router as export_router
 from app.factors.router import router as factors_router
+from app.jobs.router import router as jobs_router
 
 
 # Папки логов и результатов (могут быть смонтированы как volume)
@@ -76,6 +77,17 @@ app.include_router(data_router)
 app.include_router(optimization_router)
 app.include_router(export_router)
 app.include_router(factors_router)
+app.include_router(jobs_router)
+
+
+@app.on_event("startup")
+def _migrate_db() -> None:
+    # БД недоступна → остальной API работает, задания расчёта — нет
+    try:
+        from app.jobs import db
+        db.migrate()
+    except Exception:
+        logging.getLogger("soil_planner").exception("Не удалось применить миграции БД")
 
 
 # Прогрев данных в фоне при старте: холодная загрузка Excel/parquet занимает

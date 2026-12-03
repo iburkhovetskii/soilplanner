@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     solver_max_time: int = 45
     solver_workers: int = 8
 
+    # Фоновый расчёт: статусы заданий — в PostgreSQL, очередь — RabbitMQ (Celery)
+    database_url: str = "postgresql://soil:soil@localhost:5432/soil"
+    celery_broker_url: str = "amqp://soil:soil@localhost:5672//"
+
     # CORS
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 

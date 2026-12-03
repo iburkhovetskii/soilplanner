@@ -96,26 +96,18 @@ def test_crop_colors_endpoint(client, auth):
         assert entry["color"].startswith("#")
 
 
-def test_optimization_run_reports_factor_score(client, auth):
+def test_optimization_run_reports_factor_score(client):
+    # Расчётное ядро, которое вызывает воркер (app/jobs/tasks.py → _run_solver)
+    from app.core.helpers import json_safe
+    from app.optimization.router import OptimizationRequest, _run_solver
     body = {
         "crop_targets": {"Ферма-Б": {WHEAT: 100.0, PEA: 50.0}},
         "planning_year": 2027, "hard_ratio": 0.9, "soft_ratio": 1.0,
         "weight_compactness": 0, "weight_factor_score": 3,
         "run_id": "pytest-factors",
     }
-    events = []
-    with client.stream("POST", "/api/optimization/run", json=body, headers=auth) as r:
-        assert r.status_code == 200
-        for line in r.iter_lines():
-            if not line.startswith("data: "):
-                continue                       # ": keepalive"
-            payload = line[6:]
-            if payload == "[DONE]":
-                continue
-            events.append(json.loads(payload))
-
-    assert events[-1]["type"] == "result"
-    data = events[-1]["data"]
+    data = json_safe(_run_solver(OptimizationRequest(**body).model_dump()))
+    json.dumps(data, allow_nan=False)          # результат ляжет в JSONB без NaN
     assert data["success"] is True
 
     info = data["result_info"]
@@ -134,5 +126,6 @@ def test_optimization_run_reports_factor_score(client, auth):
 def test_factor_weight_is_bounded(client, auth, weight):
     body = {"crop_targets": {"Ферма-Б": {WHEAT: 100.0}}, "planning_year": 2027,
             "weight_factor_score": weight}
-    assert client.post("/api/optimization/run", json=body,
+    # валидация отрабатывает до записи задания в БД
+    assert client.post("/api/optimization/jobs", json=body,
                        headers=auth).status_code == 422

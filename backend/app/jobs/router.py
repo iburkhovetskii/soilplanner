@@ -1,0 +1,56 @@
+"""Постановка расчёта плана в очередь и просмотр статуса задания."""
+import logging
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from psycopg.types.json import Jsonb
+
+from app.auth.router import get_current_user, User
+from app.jobs import db
+from app.optimization.router import OptimizationRequest
+
+router = APIRouter(prefix="/api", tags=["jobs"])
+logger = logging.getLogger("soil_planner.jobs")
+
+
+@router.post("/optimization/jobs", status_code=202)
+def enqueue_solve(request: OptimizationRequest, _user: User = Depends(get_current_user)):
+    """Создать задание (queued) и после COMMIT отправить job_id в RabbitMQ."""
+    from app.jobs.tasks import solve_plan
+    job_id = str(uuid.uuid4())
+    with db.connect() as conn:
+        conn.execute("INSERT INTO solve_jobs (job_id, params) VALUES (%s, %s)",
+                     (job_id, Jsonb(request.model_dump())))
+    try:
+        solve_plan.apply_async(args=[job_id], task_id=job_id)
+    except Exception as e:
+        # Без outbox: публикация не удалась — помечаем задание, чтобы оно не висело в queued
+        logger.exception("Не удалось поставить задание %s в очередь", job_id)
+        with db.connect() as conn:
+            conn.execute("UPDATE solve_jobs SET status = 'failed', error = %s, "
+                         "finished_at = now() WHERE job_id = %s",
+                         (f"Брокер недоступен: {type(e).__name__}", job_id))
+        raise HTTPException(status_code=503, detail="Очередь расчётов недоступна")
+    logger.info("event=enqueued job_id=%s", job_id)
+    return {"job_id": job_id, "status": "queued"}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: uuid.UUID, _user: User = Depends(get_current_user)):
+    with db.connect() as conn:
+        job = conn.execute(
+            """SELECT job_id, status, attempts, process_count, result, error,
+                      worker_id, created_at, started_at, finished_at
+               FROM solve_jobs WHERE job_id = %s""", (job_id,),
+        ).fetchone()
+    if job is None:
+        raise HTTPException(status_code=404, detail="Задание не найдено")
+    return job
+
+
+def latest_done_result() -> dict | None:
+    """Результат последнего завершённого задания (для карты и /last-result)."""
+    with db.connect() as conn:
+        row = conn.execute("SELECT result FROM solve_jobs WHERE status = 'done' "
+                           "ORDER BY finished_at DESC LIMIT 1").fetchone()
+    return row["result"] if row else None
