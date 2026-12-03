@@ -19,9 +19,7 @@ from app.factors.router import router as factors_router
 from app.jobs.router import router as jobs_router
 
 
-# Папки логов и результатов (могут быть смонтированы как volume)
 settings.logs_dir.mkdir(parents=True, exist_ok=True)
-settings.results_dir.mkdir(parents=True, exist_ok=True)
 
 # Логи пишем и в консоль, и в файл logs/app.log (с ротацией)
 _file_handler = RotatingFileHandler(

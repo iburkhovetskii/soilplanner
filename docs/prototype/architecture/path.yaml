@@ -4,7 +4,7 @@ precondition: >
   API и воркер читают одну выгрузку через SOIL_DATA_DIR. В ней есть история
   выбранного хозяйства, агроправила и контуры полей для карты.
 budget_note: >
-  Каркас критического пути для main на коммите 8e04ed2. Лимиты и p95 предстоит определить
+  Лимиты и p95 предстоит определить
   после серии прогонов сдаваемой сборки. Время редактирования целей человеком исключается
   из измерения отклика. Интервал опроса статуса в клиенте составляет 2 секунды.
 bottleneck:
@@ -71,9 +71,9 @@ response_budgets:
       - action: Зафиксировать результат и отметку обработки сообщения в одной транзакции.
         container: db
         resource: Запись результата в solve_jobs и отметки в processed_messages.
-      - action: Записать успешный результат в JSON-историю и подтвердить обработку сообщения.
+      - action: После фиксации результата в PostgreSQL подтвердить обработку сообщения.
         container: worker
-        resource: Файловая запись и AMQP. JSON-история записывается отдельно от результата в БД.
+        resource: Подтверждение AMQP. Успешный результат и его сводка уже доступны в БД.
       - action: При опросе GET /api/jobs/{job_id} прочитать статус и вернуть результат из БД.
         container: api
         resource: HTTP-запрос и чтение PostgreSQL.
@@ -91,12 +91,12 @@ response_budgets:
       - action: Показать выполнение целей, дефициты по культурам и результат валидации.
         container: web
         resource: Отрисовка сводки и таблиц в браузере.
-      - action: Для карты последнего плана взять последний результат со статусом done и сопоставить назначения с геометриями из Parquet.
+      - action: Для карты выбранного плана получить назначения по run_id и сопоставить их с геометриями из Parquet.
         container: api
         resource: PostgreSQL, кэш геометрий и формирование GeoJSON.
-      - action: При открытии истории прочитать JSON через GET /api/optimization/results и GET /api/optimization/results/{run_id}.
+      - action: Прочитать сводки через GET /api/optimization/results и выбранный результат через GET /api/optimization/results/{run_id}.
         container: api
-        resource: Файловое чтение каталога backend/results и передача JSON.
+        resource: Чтение сводок и результата из PostgreSQL, передача JSON.
       - action: Отобразить выбранный сохранённый расчёт и его PNG по назначениям этого расчёта.
         container: web
         resource: HTTP-запрос к /api/export/plan-image и отрисовка ответа.

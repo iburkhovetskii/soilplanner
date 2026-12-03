@@ -93,13 +93,3 @@ def solve_plan(self, job_id: str) -> None:
         )
     _log("committed", job_id, redelivered=redelivered, attempt=attempt,
          success=result.get("success"))
-    _save_to_run_store(result, job["params"])
-
-
-def _save_to_run_store(result: dict, params: dict) -> None:
-    """Копия на диск для списка «недавних результатов» (источник истины — БД)."""
-    try:
-        from app.optimization.router import OptimizationRequest, _persist_result
-        _persist_result(result, OptimizationRequest(**params))
-    except Exception:
-        logger.exception("Не удалось сохранить результат в run_store")

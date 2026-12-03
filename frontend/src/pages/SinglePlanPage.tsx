@@ -157,12 +157,12 @@ export default function SinglePlanPage() {
 
   const handleRun = async () => {
     if (!selectedFarm) return
-    const ok = await run({
+    const resultUrl = await run({
       cropTargetsOverride: { [selectedFarm]: farmCultures },
       planningYearOverride: effectiveYear,
       fieldOverridesOverride: excludedFields,
     })
-    if (ok) navigate('/results')
+    if (resultUrl) navigate(resultUrl)
   }
 
   if (isLoading) return <LoadingSpinner />

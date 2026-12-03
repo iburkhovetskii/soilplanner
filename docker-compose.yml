@@ -5,9 +5,9 @@ x-backend: &backend
   image: soilplanner-backend:dev
   volumes:
     - ./backend:/app
-    # Логи и результаты — на хост, чтобы переживали пересборку образа
+    # Логи — на хост. Архив старых расчётов нужен только для команды импорта.
     - ./backend/logs:/app/logs
-    - ./backend/results:/app/results
+    - ./backend/results:/app/results:ro
     # Справочники заказчика (не в git): SOIL_DATA_DIR=/путь/к/data docker compose up
     - ${SOIL_DATA_DIR:-./backend/data}:/app/data:ro
   env_file:

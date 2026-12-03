@@ -1,0 +1,101 @@
+{
+  "case_id": "T-04",
+  "base_commit": "bce8ad7",
+  "tested_at": "2026-12-03T19:40:32.829038+00:00",
+  "api": {
+    "runs": {
+      "T-01": {
+        "job_id": "48e7fbc1-e2b0-42dd-916a-df1fe5e62fec",
+        "run_id": "0aa6f364",
+        "job_status": "done",
+        "solver_status": "OPTIMAL",
+        "targets_ha": {
+          "Яр.пшеница мягкая": 160,
+          "Горох": 80
+        },
+        "assignments": {
+          "DEMO-02": "Яр.пшеница мягкая",
+          "DEMO-01": "Яр.пшеница мягкая",
+          "DEMO-05": "Горох",
+          "DEMO-04": "Яр.пшеница мягкая",
+          "DEMO-03": "Яр.пшеница мягкая",
+          "DEMO-06": "Горох"
+        },
+        "result_sha256": "fe61995a7eebd0d25ebc21fdaf1ea84ae5720fc70dbb07e56c680dbfced31f74"
+      },
+      "T-02": {
+        "job_id": "c180727a-e530-4686-99b2-eca6b757733f",
+        "run_id": "c180727a-e530-4686-99b2-eca6b757733f",
+        "job_status": "done",
+        "solver_status": "OPTIMAL",
+        "targets_ha": {
+          "Яр.пшеница мягкая": 80,
+          "Горох": 160
+        },
+        "assignments": {
+          "DEMO-02": "Яр.пшеница мягкая",
+          "DEMO-01": "Яр.пшеница мягкая",
+          "DEMO-05": "Горох",
+          "DEMO-04": "Горох",
+          "DEMO-03": "Горох",
+          "DEMO-06": "Горох"
+        },
+        "result_sha256": "7c423b338eddd4813b97b4ef20a37af09253495ac53849558d0e7da159468755"
+      },
+      "T-03": {
+        "job_id": "a65897a4-9d9d-49b1-8e54-7dca0c8653f3",
+        "run_id": "1064db51",
+        "job_status": "done",
+        "solver_status": "INFEASIBLE"
+      }
+    },
+    "duplicate_explicit_id_http": 409,
+    "unrecognized_run_map_http": 404,
+    "old_db_rows_visible_before_import": true,
+    "legacy": {
+      "pre_upgrade_db_records": 2,
+      "new_file_records": 1,
+      "same_id_different_content_preserves_original": true,
+      "second_import_identical": true,
+      "archive_absent_after_restart": true
+    },
+    "after_restart": {
+      "ids": [
+        "c180727a-e530-4686-99b2-eca6b757733f",
+        "0aa6f364",
+        "0baa8d7c-6bd7-4e8a-8bea-961ce0405fe2",
+        "1e9a0001",
+        "1e9a0002"
+      ],
+      "history_count": 5,
+      "latest_recent": [
+        "c180727a-e530-4686-99b2-eca6b757733f",
+        "0aa6f364"
+      ],
+      "plans_and_maps_identical": true
+    }
+  },
+  "ui": {
+    "browser": "158.0.4370.45",
+    "after_compose_restart": true,
+    "open_t02_then_t01": true,
+    "browser_back_forward": true,
+    "url_after_reload": "/results?run_id=0aa6f364",
+    "loaded_plan_image": true,
+    "interactive_map": {
+      "first": {
+        "wheat_polygons": 4,
+        "pea_polygons": 2,
+        "reloaded": true
+      },
+      "second": {
+        "wheat_polygons": 2,
+        "pea_polygons": 4
+      }
+    },
+    "historical_2026_map": true,
+    "unknown_id_shows_error": true,
+    "new_plan_opened_via_ui": "2e56193d-e0a1-43e9-97ac-3e0d13b9ca3a",
+    "expired_session_returned_to_same_plan": true
+  }
+}
