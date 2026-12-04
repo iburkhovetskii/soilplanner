@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04T04:37:15.595209+00:00",
+  "farm_id": "demo-farm",
+  "season": 2026,
+  "request": "T-02",
+  "min_peas_ha": 144,
+  "versions": {
+    "v1": {
+      "sha256": "04fde790266a1bda503d7d87aedad73fb02ad32c667baa8fe52968fc306ec066",
+      "rules_version": "demo-rules-1",
+      "fields": 6,
+      "blocked_for_peas": [
+        "DEMO-01",
+        "DEMO-02"
+      ],
+      "eligible_peas_ha": 160,
+      "solver_status": "OPTIMAL",
+      "actual_ha": {
+        "Горох": 160,
+        "Яр.пшеница мягкая": 80
+      },
+      "validation_errors": 0
+    },
+    "v2": {
+      "sha256": "2ab2a9723eaacf124514db2569f24efa2e91c8e14fbbf52b06172402b35f005f",
+      "rules_version": "demo-rules-1",
+      "fields": 6,
+      "blocked_for_peas": [
+        "DEMO-01",
+        "DEMO-02",
+        "DEMO-03"
+      ],
+      "eligible_peas_ha": 120,
+      "solver_status": "INFEASIBLE"
+    }
+  },
+  "check": "Оба снимка прочитаны по HTTP. Значения из ответов преобразованы во вход существующего решателя в изолированной проверке с целями T-02.",
+  "sha256_encoding": "UTF-8 JSON, ключи отсортированы, без пробелов, ensure_ascii=false"
+}

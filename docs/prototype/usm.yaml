@@ -236,7 +236,7 @@ features:
     expected: Агроном может запустить расчёт на снимке хозяйства из HTTP-заглушки и узнать версию использованных данных.
     stage: prototype
     priority: should
-    status: planned
+    status: partial # Учебная ERP отдаёт две версии по HTTP. Адаптер и импорт в PostgreSQL предстоят.
     depends_on: [A1]
     story:
       role: Главный агроном

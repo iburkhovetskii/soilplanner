@@ -23,6 +23,12 @@ x-backend: &backend
       condition: service_healthy
 
 services:
+  erp-mock:
+    build: ./erp_mock
+    profiles: [erp]
+    ports:
+      - "127.0.0.1:8010:8000"
+
   backend:
     <<: *backend
     ports:
