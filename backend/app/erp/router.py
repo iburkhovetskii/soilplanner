@@ -55,7 +55,4 @@ def snapshots(farm_id: ExternalId | None = None, season: int | None = None) -> l
 
 @router.get("/snapshots/{snapshot_id}", summary="Сохранённый снимок с его редакцией правил")
 def saved_snapshot(snapshot_id: UUID) -> SavedSnapshot:
-    row = store.get_snapshot(snapshot_id)
-    if row is None:
-        raise HTTPException(404, "Импортированный снимок не найден")
-    return SavedSnapshot(**row)
+    return SavedSnapshot(**store.require_snapshot(snapshot_id))

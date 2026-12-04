@@ -17,6 +17,9 @@ x-backend: &backend
     DATABASE_URL: postgresql://${POSTGRES_USER:-soil}:${POSTGRES_PASSWORD:-soil}@postgres:5432/soil
     CELERY_BROKER_URL: amqp://${RABBITMQ_USER:-soil}:${RABBITMQ_PASSWORD:-soil}@rabbitmq:5672//
     ERP_BASE_URL: ${ERP_BASE_URL:-http://erp-mock:8000}
+    # Celery добавляет рабочий каталог в sys.path только на время загрузки -A.
+    # Воркеру нужен пакет erp_contract из /app, чтобы читать снимки ERP.
+    PYTHONPATH: /app
   depends_on:
     postgres:
       condition: service_healthy

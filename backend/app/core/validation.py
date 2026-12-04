@@ -20,6 +20,8 @@ def validate_solution(
     crop_targets: dict,
     planning_year: int = 2026,
     hard_ratio: float = 0.90,
+    *,
+    exact_crop_names: bool = False,
 ) -> tuple[bool, list[dict]]:
     """Проверка оптимизированного решения. Возвращает (is_valid, errors)."""
     errors = []
@@ -38,7 +40,7 @@ def validate_solution(
 
     all_cultures = df_sev['culture_unified'].dropna().unique()
     opt_cultures = [c for c in all_cultures if not is_perennial(c)]
-    culture_mapping_intervals = build_culture_mapping_for_intervals(safe_intervals, opt_cultures)
+    culture_mapping_intervals = {} if exact_crop_names else build_culture_mapping_for_intervals(safe_intervals, opt_cultures)
 
     # 1. Площади
     plan_areas = df_optimized.groupby('culture_unified')['area_ha'].sum().to_dict()
@@ -46,7 +48,7 @@ def validate_solution(
         min_area = target_area * hard_ratio
         actual_area = plan_areas.get(culture, 0)
         percent = (actual_area / target_area * 100) if target_area > 0 else 0
-        if actual_area < min_area:
+        if actual_area < min_area - (1e-8 if exact_crop_names else 0):
             errors.append({
                 'type': 'Недостаточная площадь (жёсткое)',
                 'culture': culture,

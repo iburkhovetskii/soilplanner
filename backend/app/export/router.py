@@ -1,6 +1,8 @@
 """
 Export endpoints: CSV, Excel.
 """
+from uuid import UUID
+
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -23,6 +25,9 @@ class PlanImageRequest(BaseModel):
     optimized_plan: list[dict]
     farm: str | None = None  # None → панель на каждое хозяйство плана
     planning_year: int | None = None
+    # Снимок ERP, по которому построен план (result.snapshot_id). Без него
+    # контуры берутся из файловой выгрузки.
+    snapshot_id: UUID | None = None
 
 
 def _flatten_targets(crop_targets: dict) -> dict[str, float]:
@@ -84,10 +89,16 @@ def export_plan_image(
     if not request.optimized_plan:
         raise HTTPException(status_code=400, detail="No data to export")
     from app.export.plot import render_plan_png
+    geometries = None
+    if request.snapshot_id is not None:
+        from app.erp.solver_inputs import field_geometries
+        from app.erp.store import require_snapshot
+        geometries = field_geometries(require_snapshot(request.snapshot_id)["snapshot"])
     png = render_plan_png(
         request.optimized_plan,
         farm=request.farm,
         planning_year=request.planning_year,
+        geometries=geometries,
     )
     return Response(
         content=png,

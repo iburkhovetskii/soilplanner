@@ -1,6 +1,13 @@
 import { create } from 'zustand'
 
-export interface OptimizationResult {
+/** Снимок ERP, по которому построен план. У файловых расчётов полей нет. */
+export interface SnapshotSource {
+  snapshot_id?: string | null
+  snapshot_version?: string | null
+  rules_version?: string | null
+}
+
+export interface OptimizationResult extends SnapshotSource {
   success: boolean
   result_info: {
     objective_value?: number

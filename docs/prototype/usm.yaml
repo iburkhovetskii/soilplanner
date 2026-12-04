@@ -236,7 +236,7 @@ features:
     expected: Агроном может запустить расчёт на снимке хозяйства из HTTP-заглушки и узнать версию использованных данных.
     stage: prototype
     priority: should
-    status: partial # API импортирует обе версии в PostgreSQL. Выбор снимка для расчёта предстоит.
+    status: working # Импорт, запуск по версии и повторное открытие проверены на тестовой ERP.
     depends_on: [A1]
     story:
       role: Главный агроном

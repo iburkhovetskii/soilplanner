@@ -70,31 +70,33 @@ function parsePlanFile(text: string, filename: string): PlanRow[] {
  * вручную каждый раз. Срабатывает только для source='file'; для history/plan
  * сохраняется общий обзор по центроиду.
  */
-function FitToFirstField({ data, source }: { data: PlanFeatureCollection | null; source: Source }) {
+function FitToFields({ data, firstOnly }: { data: PlanFeatureCollection | null; firstOnly: boolean }) {
   const map = useMap()
   useEffect(() => {
-    if (source !== 'file' || !data?.features?.length) return
-    const g = data.features[0].geometry
-    const rings = g.type === 'Polygon' ? [g.coordinates[0]] : g.coordinates.map((p: any) => p[0])
+    if (!data?.features?.length) return
+    const fields = firstOnly ? data.features.slice(0, 1) : data.features
     const latlngs: [number, number][] = []
-    for (const ring of rings) {
-      for (const [lon, lat] of ring) latlngs.push([lat, lon])
+    for (const { geometry } of fields) {
+      const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+      for (const [outer] of polygons) {
+        for (const [lon, lat] of outer) latlngs.push([lat, lon])
+      }
     }
     if (latlngs.length === 0) return
-    map.fitBounds(latlngs, { maxZoom: 13, padding: [40, 40] })
-  }, [data, source, map])
+    map.fitBounds(latlngs, { maxZoom: firstOnly ? 13 : 15, padding: [40, 40] })
+  }, [data, firstOnly, map])
   return null
 }
 
 export default function MapPage() {
   const [search] = useSearchParams()
   const runId = search.get('run_id')
-  return <PlanMap key={runId} runId={runId} />
+  const snapshotId = search.get('snapshot_id')
+  return <PlanMap key={runId ?? snapshotId} runId={runId} snapshotId={snapshotId} />
 }
 
-function PlanMap({ runId }: { runId: string | null }) {
-  const { data: years } = useYears()
-  const { data: cropColors } = useCropColors()
+function PlanMap({ runId, snapshotId }: { runId: string | null; snapshotId: string | null }) {
+  const { data: years } = useYears(!runId && !snapshotId)
   const [source, setSource] = useState<Source>(runId ? 'plan' : 'history')
   const [year, setYear] = useState<number | null>(null)
   const [fileData, setFileData] = useState<PlanFeatureCollection | null>(null)
@@ -108,17 +110,20 @@ function PlanMap({ runId }: { runId: string | null }) {
   // (max-1, например 2025) — тот «исторически богатый» срез, по которому в БД
   // есть и культуры, и контуры полей. Если данных только один год — используем его.
   useEffect(() => {
-    if (year === null && years && years.length > 0) {
+    if (!runId && !snapshotId && year === null && years && years.length > 0) {
       const sorted = [...years].sort((a, b) => b - a)
       setYear(sorted[1] ?? sorted[0])
     }
-  }, [year, years])
+  }, [year, years, runId, snapshotId])
 
   // Эффективный год для запроса (с фолбэком, пока years ещё не загрузились)
-  const effectiveYear = year ?? 2025
   // Для source='file' не дёргаем backend — данные уже в fileData
-  const { data: fetchedData, dataUpdatedAt, isLoading, isError, error } = usePlanGeoJson(source, effectiveYear, runId)
+  const { data: fetchedData, dataUpdatedAt, isLoading, isError, error } =
+    usePlanGeoJson(source, year ?? (snapshotId ? null : 2025), runId, snapshotId)
   const data = source === 'file' ? fileData : fetchedData
+  const effectiveYear = data?.planning_year ?? year ?? 2025
+  const { data: fileColors } = useCropColors(undefined, !snapshotId && (!fetchedData?.snapshot_id && (!runId || !!fetchedData)))
+  const cropColors = data?.snapshot_id ? undefined : fileColors
 
   const handleFile = async (file: File) => {
     setFileError(null)
@@ -212,23 +217,22 @@ function PlanMap({ runId }: { runId: string | null }) {
   const onEachFeature = (feature: any, layer: any) => {
     const p = feature.properties
     const info = p.culture ? infoFor(p.culture) : undefined
-    layer.bindTooltip(
-      `<b>${p.culture ?? '—'}</b><br/>` +
-      (info?.short_name && info.short_name !== p.culture
-        ? `<span style="color:#64748b">${info.short_name}</span><br/>`
-        : '') +
-      `${p.field_id}<br/>` +
-      `${p.area_ha?.toFixed?.(1) ?? '?'} га` +
-      (p.farm ? `<br/><span style="color:#64748b">${p.farm}</span>` : ''),
-      { sticky: true, opacity: 0.95 },
-    )
+    const tooltip = document.createElement('div')
+    const culture = document.createElement('b')
+    culture.textContent = p.culture ?? '—'
+    tooltip.append(culture)
+    for (const text of [info?.short_name !== p.culture ? info?.short_name : null,
+      p.field_id, `${p.area_ha?.toFixed?.(1) ?? '?'} га`, p.farm]) {
+      if (text) tooltip.append(document.createElement('br'), String(text))
+    }
+    layer.bindTooltip(tooltip, { sticky: true, opacity: 0.95 })
   }
 
   // Опции года для dropdown: все доступные годы данных
   const yearOptions = useMemo(() => {
-    if (!years || years.length === 0) return [effectiveYear]
-    return [...years].sort((a, b) => b - a)
-  }, [years, effectiveYear])
+    const available = data?.available_years ?? years ?? []
+    return [...new Set([effectiveYear, ...available])].sort((a, b) => b - a)
+  }, [data?.available_years, years, effectiveYear])
 
   const isEmpty = !!data && data.features.length === 0
   const hasFeatures = !!data && data.features.length > 0
@@ -245,6 +249,9 @@ function PlanMap({ runId }: { runId: string | null }) {
                 ? `Факт за ${effectiveYear} год`
                 : `План из файла: ${fileName || '—'}`}
           </p>
+          {data?.snapshot_version && <p className="text-sm text-stone-600">
+            Снимок ERP {data.snapshot_version} · Правила {data.rules_version}
+          </p>}
         </div>
 
         {runId ? (
@@ -254,7 +261,7 @@ function PlanMap({ runId }: { runId: string | null }) {
           </div>
         ) : (
         <div className="flex flex-wrap items-end gap-3">
-          <div>
+          {!snapshotId && <div>
             <label className="block text-xs font-medium text-stone-500">Источник</label>
             <div className="mt-1 flex gap-1 rounded-lg border border-stone-300 bg-white p-1">
               <button
@@ -295,7 +302,7 @@ function PlanMap({ runId }: { runId: string | null }) {
                 План из файла
               </button>
             </div>
-          </div>
+          </div>}
 
           <div>
             <label className="block text-xs font-medium text-stone-500">
@@ -421,7 +428,7 @@ function PlanMap({ runId }: { runId: string | null }) {
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
               <AttributionControl position="bottomright" prefix={false} />
-              <FitToFirstField data={data} source={source} />
+              <FitToFields data={data ?? null} firstOnly={source === 'file'} />
               <GeoJSON
                 // Палитра приезжает отдельным запросом и обычно позже геометрии.
                 // style в react-leaflet применяется только при монтировании

@@ -33,6 +33,7 @@ export function useOptimizationRun() {
       cropTargetsOverride?: Record<string, Record<string, number>>
       planningYearOverride?: number
       fieldOverridesOverride?: Record<string, string>
+      snapshotId?: string
     },
   ): Promise<string | null> => {
     setRunning(true)
@@ -50,6 +51,7 @@ export function useOptimizationRun() {
         hard_ratio: hardRatio,
         soft_ratio: softRatio,
         planning_year: effectiveYear,
+        snapshot_id: overrides?.snapshotId ?? null,
         weight_compactness: weightCompactness,
         weight_adjacency: weightAdjacency,
         weight_factor_score: weightFactorScore,

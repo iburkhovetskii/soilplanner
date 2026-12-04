@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import type { OptimizationResult } from '@/stores/results'
+import type { OptimizationResult, SnapshotSource } from '@/stores/results'
 
 interface FieldRecord {
   field_id: string
@@ -103,10 +103,11 @@ export interface CropColorsResponse {
 
 /** Палитра культур из справочника заказчика (crop_colors.csv). Справочник за
  *  сессию не меняется — держим бессрочно. */
-export function useCropColors(year?: number) {
+export function useCropColors(year?: number, enabled = true) {
   const params = year ? `?year=${year}` : ''
   return useQuery<CropColorsResponse>({
     queryKey: ['crop-colors', year],
+    enabled,
     queryFn: () => api.get(`/data/crop-colors${params}`),
     staleTime: Infinity,
   })
@@ -206,9 +207,10 @@ export function useFarms(year?: number) {
   })
 }
 
-export function useYears() {
+export function useYears(enabled = true) {
   return useQuery<number[]>({
     queryKey: ['years'],
+    enabled,
     queryFn: () => api.get('/data/years'),
   })
 }
@@ -253,12 +255,19 @@ export interface PlanFeatureCollection {
   }>
   n_features?: number
   message?: string
+  snapshot_id?: string
+  snapshot_version?: string
+  rules_version?: string
+  planning_year?: number
+  available_years?: number[]
 }
 
-export function usePlanGeoJson(source: 'plan' | 'history' | 'file', planningYear: number, runId: string | null) {
+export function usePlanGeoJson(source: 'plan' | 'history' | 'file', planningYear: number | null,
+  runId: string | null, snapshotId: string | null = null) {
   const params = new URLSearchParams({ source })
-  if (source === 'history') params.set('planning_year', String(planningYear))
+  if (source === 'history' && planningYear !== null) params.set('planning_year', String(planningYear))
   if (runId) params.set('run_id', runId)
+  if (snapshotId) params.set('snapshot_id', snapshotId)
   return useQuery<PlanFeatureCollection>({
     queryKey: ['plan-geojson', params.toString()],
     queryFn: () => api.get(`/optimization/plan-geojson?${params}`),
@@ -267,7 +276,7 @@ export function usePlanGeoJson(source: 'plan' | 'history' | 'file', planningYear
   })
 }
 
-export interface SavedResultMeta {
+export interface SavedResultMeta extends SnapshotSource {
   run_id: string
   created_at: string
   farms: string[]

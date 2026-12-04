@@ -2,6 +2,7 @@
 Расчёт плана (ядро для фонового воркера, см. app/jobs) и сохранённые результаты.
 """
 import logging
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -30,8 +31,8 @@ class OptimizationRequest(BaseModel):
     # - flat:   {culture: ha}              -- ограничения глобально по всему набору
     # - nested: {farm: {culture: ha}}      -- ограничения отдельно по каждому хозяйству
     crop_targets: dict | None = None
-    hard_ratio: float = 0.90
-    soft_ratio: float = 1.00
+    hard_ratio: float = Field(0.90, ge=0, le=1)
+    soft_ratio: float = Field(1.00, ge=0, le=1)
     planning_year: int = 2026
     weight_compactness: int = WEIGHT_COMPACTNESS
     weight_adjacency: int = 0  # 0 = выключено; рекомендованное 3-10
@@ -49,6 +50,9 @@ class OptimizationRequest(BaseModel):
     field_overrides: dict | None = None
     # Необязательный внешний ID. По умолчанию API использует UUID задания.
     run_id: str | None = Field(None, max_length=128, pattern=r"^[\w-]+(?:\.[\w-]+)*$")
+    # Импортированный снимок ERP (GET /api/erp/snapshots). Без него расчёт
+    # идёт по файловой выгрузке SOIL_DATA_DIR.
+    snapshot_id: UUID | None = None
 
 
 def _run_solver_single_farm(
@@ -68,11 +72,14 @@ def _run_solver_single_farm(
     weight_factor_score: int = WEIGHT_FACTOR_SCORE,
     factor_area_weighted: bool = False,
     hard_block_bad_predecessor: bool = HARD_BLOCK_BAD_PREDECESSOR,
+    geometries: dict | None = None,
     progress_fn=None,
 ) -> tuple[object, dict]:
     """
     Один прогон солвера на подмножестве df_sev (одно хозяйство либо весь набор,
     если farm=None). Принимает flat crop_targets для этого подмножества.
+    geometries — контуры снимка ERP. None означает файловую выгрузку, и тогда
+    справочник культур, факторы и контуры читаются из файлов.
     """
     from app.core.solver import optimize_rotation_with_chemicals
     df_subset = df_sev if farm is None else df_sev[df_sev['farm'] == farm].copy()
@@ -84,13 +91,15 @@ def _run_solver_single_farm(
     # Назначать можно только культуры из справочника (плюс целевые и нецелевые
     # категории): в истории встречаются составные написания вроде
     # «Пар;Чечевица», которые не должны попадать в план как культура.
-    allowed = _allowed_cultures()
+    allowed = _allowed_cultures() if geometries is None else set(return_rules)
 
     # Балльная оценка факторов строится на подмножестве одного хозяйства:
     # относительные нормировки (IOFCs) считаются внутри хозяйства. Набор
     # культур-кандидатов — тот же, что у солвера: балл обязан сравнивать
     # ровно те варианты, между которыми выбирает модель.
-    scorer = _build_factor_scorer(
+    # В снимке ERP нет данных для факторов СПП, а файловые справочники
+    # относятся к другой выгрузке. Для снимка балл не считается.
+    scorer = None if geometries is not None else _build_factor_scorer(
         df_subset, compat_matrix, planning_year,
         candidate_cultures=sorted(
             (allowed | set(flat_targets)) if allowed else set(flat_targets)
@@ -111,6 +120,8 @@ def _run_solver_single_farm(
         factor_area_weighted=factor_area_weighted,
         hard_block_bad_predecessor=hard_block_bad_predecessor,
         allowed_cultures=allowed,
+        geometries=geometries,
+        snapshot_mode=geometries is not None,
         max_time=settings.solver_max_time,
         num_workers=settings.solver_workers,
         progress_fn=progress_fn,
@@ -172,14 +183,34 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
     from app.core.chemical import analyze_original_chemical_violations
     from app.core.validation import validate_solution
 
-    df_sev, safe_intervals, return_rules, compat_matrix = get_all_data()
-
     crop_targets = request_dict.get('crop_targets')
-    if crop_targets is None:
-        # Дефолт — берём per-farm цели из факта.
-        crop_targets = extract_crop_targets(
-            df_sev, request_dict['planning_year'], per_farm=True
-        )
+    weight_factor_score = request_dict.get('weight_factor_score', WEIGHT_FACTOR_SCORE)
+    snapshot_id = request_dict.get('snapshot_id')
+    if snapshot_id is not None:
+        # Все данные расчёта, проверки и карты берутся из закреплённого за
+        # заданием снимка. Внешний ключ solve_jobs гарантирует, что он есть.
+        from app.erp import solver_inputs
+        from app.erp.store import get_snapshot
+        snapshot = get_snapshot(snapshot_id)['snapshot']
+        df_sev, safe_intervals, return_rules, compat_matrix = solver_inputs.solver_inputs(snapshot)
+        geometries = solver_inputs.field_geometries(snapshot)
+        if crop_targets is None:
+            crop_targets = solver_inputs.snapshot_targets(snapshot)
+        elif not any(isinstance(area, dict) for area in crop_targets.values()):
+            crop_targets = {snapshot["farm"]["name"]: crop_targets}
+        weight_factor_score = 0  # балл факторов для снимка не считается
+        source = {'snapshot_id': str(snapshot_id), 'snapshot_version': snapshot['version'],
+                  'farm_id': snapshot['farm']['farm_id'],
+                  'rules_version': snapshot['agro_rules']['version']}
+    else:
+        df_sev, safe_intervals, return_rules, compat_matrix = get_all_data()
+        geometries = None
+        source = {}
+        if crop_targets is None:
+            # Дефолт — берём per-farm цели из факта.
+            crop_targets = extract_crop_targets(
+                df_sev, request_dict['planning_year'], per_farm=True
+            )
 
     targets_nested, is_per_farm = normalize_crop_targets(crop_targets)
 
@@ -189,7 +220,6 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
     weight_compactness = request_dict.get('weight_compactness', 10)
     weight_adjacency = request_dict.get('weight_adjacency', 0)
     field_overrides = request_dict.get('field_overrides') or {}
-    weight_factor_score = request_dict.get('weight_factor_score', WEIGHT_FACTOR_SCORE)
     factor_area_weighted = bool(request_dict.get('factor_area_weighted', False))
     hard_block_bad_predecessor = bool(
         request_dict.get('hard_block_bad_predecessor', HARD_BLOCK_BAD_PREDECESSOR)
@@ -261,6 +291,7 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
             weight_factor_score=weight_factor_score,
             factor_area_weighted=factor_area_weighted,
             hard_block_bad_predecessor=hard_block_bad_predecessor,
+            geometries=geometries,
             progress_fn=progress_cb,
         )
 
@@ -268,7 +299,7 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
         # свободный люфт площадей всего ~10%, и запрет вместе с химией и
         # ручными исключениями его съедает. Вместо потери целого хозяйства
         # пересчитываем его с мягким штрафом и помечаем в отчёте.
-        if (df_optimized is None and hard_block_bad_predecessor
+        if (snapshot_id is None and df_optimized is None and hard_block_bad_predecessor
                 and info.get('hard_blocked_pred_pairs')):
             logger.warning(
                 'Хозяйство «%s»: %s при жёстком запрете предшественника — '
@@ -293,6 +324,7 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
                 weight_factor_score=weight_factor_score,
                 factor_area_weighted=factor_area_weighted,
                 hard_block_bad_predecessor=False,
+                geometries=geometries,
                 progress_fn=progress_cb,
             )
             if df_optimized is not None:
@@ -355,6 +387,7 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
         if reasons:
             message = f'{message} ' + ' '.join(reasons)
         return {
+            **source,
             'success': False,
             'result_info': aggregate,
             'per_farm_info': per_farm_info,
@@ -406,6 +439,7 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
         df_for_validation, df_sev, return_rules, compat_matrix,
         safe_intervals, flat_targets_all,
         planning_year=planning_year, hard_ratio=hard_ratio,
+        exact_crop_names=snapshot_id is not None,
     )
     logger.info('Валидация плана: %.1fс, ошибок=%s', time.time() - _t, len(validation_errors))
 
@@ -429,21 +463,24 @@ def _run_solver(request_dict: dict, progress_cb=None) -> dict:
     # Исходные нарушения химии — по всем хозяйствам, для UI-плашки «до/после»
     _t = time.time()
     original_violations = analyze_original_chemical_violations(
-        df_sev, safe_intervals, planning_year
+        df_sev, safe_intervals, planning_year, exact_crop_names=snapshot_id is not None
     )
     logger.info('Анализ исходных нарушений химии: %.1fс, нарушений=%s',
                 time.time() - _t, len(original_violations))
 
     # Покрытие факторов данными — то, без чего средний балл нельзя читать:
     # 62 балла по 15% факторов и по 90% факторов означают разное.
+    # Для снимка ERP отчёт не строится: реестр факторов относится к файловой выгрузке.
     factors_coverage = None
-    try:
-        from app.core.factors import coverage_report
-        factors_coverage = coverage_report(df_sev, compat_matrix, planning_year)
-    except Exception:
-        logger.exception('Не удалось построить отчёт о покрытии факторов')
+    if snapshot_id is None:
+        try:
+            from app.core.factors import coverage_report
+            factors_coverage = coverage_report(df_sev, compat_matrix, planning_year)
+        except Exception:
+            logger.exception('Не удалось построить отчёт о покрытии факторов')
 
     return {
+        **source,
         'success': True,
         'result_info': aggregate,
         'factors_coverage': factors_coverage,
@@ -496,14 +533,16 @@ class PlanGeoJsonRequest(BaseModel):
     plan: list[dict]  # каждый элемент имеет хотя бы field_id, culture_unified
 
 
-def _build_geojson_from_rows(rows: list[dict], geoms: dict) -> dict:
+def _build_geojson_from_rows(rows: list[dict], geoms: dict, *, snapshot_geometries: bool = False) -> dict:
     features = []
     for r in rows:
         fid = r.get('field_id')
         polys = geoms.get(fid)
         if not polys:
             continue
-        if len(polys) == 1:
+        if snapshot_geometries:
+            geometry = polys
+        elif len(polys) == 1:
             geometry = {"type": "Polygon",
                         "coordinates": [[[float(x), float(y)] for x, y in polys[0]]]}
         else:
@@ -548,8 +587,9 @@ async def post_plan_geojson(
 @router.get("/plan-geojson")
 def get_plan_geojson(
     source: str = "plan",  # "plan" — последний план; "history" — факт planning_year
-    planning_year: int = 2026,
+    planning_year: int | None = None,
     run_id: str | None = None,
+    snapshot_id: UUID | None = None,
     _user: User = Depends(get_current_user),
 ):
     """
@@ -559,10 +599,42 @@ def get_plan_geojson(
     from app.core.data_loader import load_field_geometries, get_all_data
 
     saved = None
-    if source == "plan" and run_id is not None:
+    if run_id is not None:
         saved = run_store.load_result(run_id)
         if saved is None:
             raise HTTPException(status_code=404, detail="Результат не найден")
+        snapshot_id = saved["meta"].get("snapshot_id")
+
+    last = None
+    if source == "plan":
+        from app.jobs.router import latest_done_result
+        last = saved["result"] if saved is not None else latest_done_result(snapshot_id=snapshot_id, successful=True)
+        if last and snapshot_id is None:
+            snapshot_id = last.get("snapshot_id")
+
+    if snapshot_id is not None:
+        from app.erp.store import require_snapshot
+
+        saved_snapshot = require_snapshot(snapshot_id)
+        snapshot = saved_snapshot["snapshot"]
+        fields = snapshot["fields"]
+        year = snapshot["season"] if planning_year is None or source == "plan" else planning_year
+        geoms = {f["field_id"]: f["geometry"] for f in fields}
+        rows = []
+        if source == "plan":
+            if last is not None:
+                rows = last["optimized_plan"]
+        else:
+            crop_names = {c["crop_id"]: c["name"] for c in snapshot["agro_rules"]["crops"]}
+            for f in fields:
+                crop = next((h["crop_id"] for h in f["crop_history"] if h["season"] == year), None)
+                rows.append({**f, "farm": saved_snapshot["farm_name"], "culture": crop_names.get(crop)})
+        return {
+            **_build_geojson_from_rows(rows, geoms, snapshot_geometries=True),
+            "source": source, "snapshot_id": str(snapshot_id), "planning_year": year,
+            "snapshot_version": saved_snapshot["version"], "rules_version": saved_snapshot["rules_version"],
+            "available_years": sorted({snapshot["season"], *(h["season"] for f in fields for h in f["crop_history"])}),
+        }
 
     geoms = load_field_geometries()
     if not geoms:
@@ -570,15 +642,14 @@ def get_plan_geojson(
                 "message": "Геометрии не загружены (fields_catalog.parquet отсутствует)"}
 
     if source == "plan":
-        from app.jobs.router import latest_done_result
-        last = saved["result"] if saved is not None else latest_done_result()
         if not last or not last.get('success'):
             return {"type": "FeatureCollection", "features": [],
                     "message": "Нет последнего результата оптимизации"}
         rows = last['optimized_plan']
     else:
         df_sev, *_ = get_all_data()
-        df = df_sev[df_sev['year'] == planning_year].dropna(subset=['field_id']).drop_duplicates('field_id')
+        year = planning_year if planning_year is not None else 2026
+        df = df_sev[df_sev['year'] == year].dropna(subset=['field_id']).drop_duplicates('field_id')
         rows = df[['field_id', 'culture_unified', 'area_ha', 'farm', 'subdivision']].to_dict(orient='records')
 
     return {**_build_geojson_from_rows(rows, geoms), "source": source}
