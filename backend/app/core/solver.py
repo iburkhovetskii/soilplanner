@@ -2,6 +2,7 @@
 CP-SAT солвер для оптимизации севооборота.
 """
 import logging
+from math import ceil
 import pandas as pd
 import time
 from ortools.sat.python import cp_model
@@ -60,6 +61,7 @@ def _infeasible_reason(
     hard_ratio: float,
     chem_constraints: int,
     hard_blocked_pairs: int,
+    area_scale: int = 1,
 ) -> str:
     """Короткое объяснение INFEASIBLE для интерфейса."""
     overflows = []
@@ -72,8 +74,8 @@ def _infeasible_reason(
         for farm_key, need, have in overflows:
             prefix = '' if farm_key in (None, '_global') else f'«{farm_key}»: '
             parts.append(
-                f'{prefix}жёсткий минимум {hard_ratio:.0%} требует {need} га, '
-                f'а поля дают {have} га'
+                f'{prefix}жёсткий минимум {hard_ratio:.0%} требует {need / area_scale:g} га, '
+                f'а поля дают {have / area_scale:g} га'
             )
         return (
             'Цели не помещаются в площадь хозяйства. '
@@ -109,6 +111,8 @@ def optimize_rotation_with_chemicals(
     factor_area_weighted: bool = False,
     hard_block_bad_predecessor: bool = HARD_BLOCK_BAD_PREDECESSOR,
     allowed_cultures: set | None = None,
+    geometries: dict | None = None,
+    snapshot_mode: bool = False,
 ) -> tuple[pd.DataFrame | None, dict]:
     """
     Оптимизация севооборота с учетом химобработки.
@@ -143,6 +147,8 @@ def optimize_rotation_with_chemicals(
             составные («Пар;Чечевица», «Кукуруза силос; Кукуруза зерно») —
             их солвер имеет право поставить на поле, не связанное целями.
             Целевые культуры и нецелевые категории проходят всегда.
+        geometries: контуры полей для гео-кучности в формате
+            load_field_geometries(). None — контуры из файловой выгрузки.
     """
     from app.core.helpers import extract_crop_targets
 
@@ -202,7 +208,7 @@ def optimize_rotation_with_chemicals(
                 opt_cultures.append(_culture)
                 _existing.add(_culture)
 
-    culture_mapping_intervals = build_culture_mapping_for_intervals(safe_intervals, opt_cultures)
+    culture_mapping_intervals = {} if snapshot_mode else build_culture_mapping_for_intervals(safe_intervals, opt_cultures)
     culture_to_idx = {c: i for i, c in enumerate(opt_cultures)}
 
     # Данные по полям (groupby вместо поэлементной фильтрации — O(n) вместо O(n*m))
@@ -241,17 +247,21 @@ def optimize_rotation_with_chemicals(
     # ≤ planning_year. Это позволяет планировать «вперёд» (например, 2027 на
     # основе данных по 2026) без необходимости засевать фейковые строки в df.
     # Поле optimizable, если текущая культура не многолетка.
-    optimizable_fields = set()
+    current_crops = {}
     for field_id in fields:
-        cult = field_history[field_id].get(planning_year)
-        if cult is None:
-            prev_years = [y for y in field_history[field_id].keys()
-                          if y is not None and y < planning_year]
-            if not prev_years:
-                continue  # поле никогда не существовало — пропускаем
-            cult = field_history[field_id][max(prev_years)]
-        if not is_perennial(cult):
-            optimizable_fields.add(field_id)
+        history = field_history[field_id]
+        if snapshot_mode:
+            years = [y for y, crop in history.items()
+                     if pd.notna(y) and y <= planning_year and pd.notna(crop)]
+            current_crops[field_id] = history[max(years)] if years else None
+        else:
+            culture = history.get(planning_year)
+            if culture is None:
+                years = [y for y in history if y is not None and y < planning_year]
+                culture = history[max(years)] if years else None
+            current_crops[field_id] = culture
+    optimizable_fields = {fid for fid, crop in current_crops.items()
+                         if not is_perennial(crop) or (snapshot_mode and crop is None)}
 
     # Поля, вручную исключённые пользователем из планирования. Их убираем из
     # оптимизируемых (солвер их не трогает), а в итоговый план допишем ниже с
@@ -330,7 +340,7 @@ def optimize_rotation_with_chemicals(
                 continue
             chem_here = {c for c in chem_forbidden.get(field_id, {})
                          if c in culture_to_idx}
-            if not (all_cultures - blocked_here - chem_here):
+            if not snapshot_mode and not (all_cultures - blocked_here - chem_here):
                 logger.warning(
                     "Поле %s: жёсткий запрет предшественника вместе с химическим "
                     "не оставляет ни одной культуры из %s — запрет не применён, "
@@ -350,7 +360,8 @@ def optimize_rotation_with_chemicals(
     #    flat {culture: ha} (глобально) и nested {farm: {culture: ha}} (per-farm).
     targets_nested, is_per_farm = normalize_crop_targets(crop_targets)
     deficit_vars = {}  # ключ: (farm, culture) или (None, culture) для flat
-    max_deficit_percent = int((soft_ratio - hard_ratio) * 100)
+    deficit_percent = (soft_ratio - hard_ratio) * 100
+    max_deficit_percent = ceil(round(deficit_percent, 8)) if snapshot_mode else int(deficit_percent)
 
     # Разбиваем поля по хозяйствам (для nested-режима);
     # в flat-режиме всё сваливаем под фиктивный ключ '_global'.
@@ -364,15 +375,19 @@ def optimize_rotation_with_chemicals(
     else:
         fields_by_farm = {'_global': list(optimizable_fields)}
 
+    # CP-SAT работает с целыми. Для снимков разрешение площади — 1 м².
+    area_scale = 10_000 if snapshot_mode else 1
+    area_units = {fid: round(field_areas[fid] * area_scale) if snapshot_mode else int(field_areas[fid])
+                  for fid in optimizable_fields}
     available_int_ha = {
-        farm_key: sum(int(field_areas.get(fid, 0) or 0) for fid in fids)
+        farm_key: sum(area_units[fid] for fid in fids)
         for farm_key, fids in fields_by_farm.items()
     }
     hard_min_by_farm: dict[str, int] = {}
 
     for farm_key, farm_targets in targets_nested.items():
         farm_fields = fields_by_farm.get(farm_key, [])
-        if not farm_fields:
+        if not farm_fields and not snapshot_mode:
             continue
         for culture, target_area in farm_targets.items():
             if target_area <= 0 or culture not in culture_to_idx:
@@ -384,17 +399,18 @@ def optimize_rotation_with_chemicals(
             deficit_vars[(farm_key, culture)] = deficit_var
 
             total_area = sum(
-                x[field_id, culture] * int(field_areas.get(field_id, 0))
+                x[field_id, culture] * area_units[field_id]
                 for field_id in farm_fields
             )
 
-            hard_min = int(target_area * hard_ratio)
+            hard_min = (ceil(round(target_area * hard_ratio * area_scale, 8)) if snapshot_mode
+                        else int(target_area * hard_ratio))
             hard_min_by_farm[farm_key] = hard_min_by_farm.get(farm_key, 0) + hard_min
             model.Add(total_area >= hard_min)
 
-            soft_target = int(target_area * soft_ratio)
+            soft_target = int(target_area * soft_ratio * area_scale)
             model.Add(
-                total_area * 100 + deficit_var * int(target_area)
+                total_area * 100 + deficit_var * int(target_area * area_scale)
                 >= soft_target * 100
             )
 
@@ -493,9 +509,8 @@ def optimize_rotation_with_chemicals(
     if weight_adjacency > 0:
         from app.core.data_loader import load_field_geometries
         from app.core.adjacency_graph import build_adjacency_graph
-        geoms = load_field_geometries()
         adj_edges = build_adjacency_graph(
-            geoms,
+            load_field_geometries() if geometries is None else geometries,
             fields=list(optimizable_fields),
             radius_m=adjacency_radius_m,
         )
@@ -742,12 +757,7 @@ def optimize_rotation_with_chemicals(
         # или, если её нет, из последнего доступного года.
         perennial_fields = set(fields) - optimizable_fields - override_fields
         for field_id in perennial_fields:
-            culture = field_history[field_id].get(planning_year)
-            if culture is None:
-                prev = [y for y in field_history[field_id].keys()
-                        if y is not None and y < planning_year]
-                if prev:
-                    culture = field_history[field_id][max(prev)]
+            culture = current_crops[field_id]
             if culture:
                 optimized_plan.append(_row(field_id, culture))
 
@@ -832,6 +842,6 @@ def optimize_rotation_with_chemicals(
             'hard_blocked_pred_pairs': len(hard_blocked_pairs),
             'infeasible_reason': _infeasible_reason(
                 hard_min_by_farm, available_int_ha, hard_ratio,
-                chem_constraints_count, len(hard_blocked_pairs),
+                chem_constraints_count, len(hard_blocked_pairs), area_scale,
             ),
         }

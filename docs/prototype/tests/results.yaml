@@ -127,6 +127,28 @@ cases:
       - action: Включить источник и снова импортировать обе версии.
         expected: Оба запроса возвращают 200 и те же идентификаторы.
 
+  - id: T-07
+    title: Одна программа даёт разные результаты на двух версиях ERP
+    scenario_id: S-01
+    feature_ids: [ERP0]
+    kind: normal
+    method: api
+    preconditions:
+      - Запущены тестовая ERP, FastAPI, PostgreSQL, RabbitMQ и расчётный воркер.
+    inputs:
+      farm_id: demo-farm
+      season: 2026
+      wheat_ha: 80
+      peas_ha: 160
+      hard_ratio: 0.9
+    steps:
+      - action: Импортировать v1, поставить задание и сохранить ссылку на результат и план.
+        expected: OPTIMAL, 80 га пшеницы и 160 га гороха, ноль ошибок валидатора. В результате и на карте указана v1.
+      - action: Импортировать v2 и передать те же цели.
+        expected: INFEASIBLE. После обработки DEMO-03 под горох остаются 120 га при требуемом минимуме 144 га.
+      - action: Остановить ERP, перезапустить API, воркер и PostgreSQL с прежним томом. Открыть старый план и снова запустить расчёт на v1.
+        expected: Назначения, контуры и PNG старого плана совпадают с первым чтением. Из локальной v1 по-прежнему получается допустимый план.
+
 runs:
   - id: R-01
     case_id: T-01
@@ -221,3 +243,13 @@ runs:
     evidence:
       - label: Идентификаторы снимков, проверки ответов, журнал DEMO-03 и чтение после перезапуска
         ref: evidence/erp-import.json
+  - id: R-10
+    case_id: T-07
+    date: '2026-12-04'
+    build: 54bb5f5 с изменениями ветки feature/plan-from-erp-snapshot
+    environment: Отдельный стенд Docker Compose с PostgreSQL 16, RabbitMQ и Celery. Интерфейс проверен в Chromium.
+    status: pass
+    actual: v1 дала OPTIMAL с площадями 80 и 160 га и пустым списком ошибок. v2 дала INFEASIBLE с объяснением запрета. После остановки ERP и перезапуска API, БД и воркера сохранились назначения, GeoJSON и PNG плана v1. Снимок v1 повторно дал OPTIMAL. В браузере открылись карта факта v1 и карта сохранённого плана. В интерфейсе v2 показала INFEASIBLE.
+    evidence:
+      - label: Версии, идентификаторы, контрольные суммы карт и результаты браузерной проверки
+        ref: evidence/plan-from-snapshot.json

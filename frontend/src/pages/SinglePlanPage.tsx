@@ -1,72 +1,149 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  useCropTargetsPerFarm,
-  useYears,
-  useAllOptimizableCultures,
-  useFarmFields,
-  useNonTargetCategories,
+  useCropTargetsPerFarm, useYears, useAllOptimizableCultures, useFarmFields, useNonTargetCategories,
 } from '@/hooks/useData'
+import { useSavedSnapshot } from '@/hooks/useErpSnapshots'
 import { useTargetsStore } from '@/stores/targets'
+import { useResultsStore } from '@/stores/results'
 import { useOptimizationRun } from '@/hooks/useOptimizationRun'
 import { PLANNING_YEAR } from '@/config'
 import MetricCard from '@/components/shared/MetricCard'
 import LoadingSpinner from '@/components/shared/LoadingSpinner'
+import ErpSnapshotPicker from '@/components/ErpSnapshotPicker'
 import { Play, Plus, RotateCcw, X } from 'lucide-react'
 
-/**
- * Планирование для ОДНОГО хозяйства за раз.
- * Резко уменьшает размер задачи и время решения (секунды вместо минут).
- */
+const selectClass = 'mt-1 block rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm'
+
 export default function SinglePlanPage() {
-  const navigate = useNavigate()
-  const { data: years } = useYears()
-  const {
-    planningYear,
-    setPlanningYear,
-    hardRatio,
-    softRatio,
-    weightAdjacency,
-    weightFactorScore,
-    setHardRatio,
-    setSoftRatio,
-    setWeightAdjacency,
-    setWeightFactorScore,
-  } = useTargetsStore()
-
-  // Дефолт года = max(years)
-  useEffect(() => {
-    if (planningYear === null && years && years.length > 0) {
-      setPlanningYear(PLANNING_YEAR)
-    }
-  }, [planningYear, years, setPlanningYear])
-
-  const effectiveYear = planningYear ?? 2026
-  const { data: allFarmTargets, isLoading } = useCropTargetsPerFarm(effectiveYear)
-
-  const farms = useMemo(
-    () => (allFarmTargets ? Object.keys(allFarmTargets).sort() : []),
-    [allFarmTargets],
+  const [search, setSearch] = useSearchParams()
+  const snapshotId = search.get('snapshot_id')
+  const erp = !!snapshotId || search.get('source') === 'erp'
+  const isRunning = useResultsStore((s) => s.isRunning)
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-stone-900">Планирование одного хозяйства</h2>
+          <p className="mt-1 text-sm text-stone-500">
+            Быстрый расчёт для отдельного хозяйства. Решение находится за секунды
+            (вместо минут для всех хозяйств сразу) и редко упирается в тайм-аут.
+          </p>
+        </div>
+        <fieldset disabled={isRunning}>
+          <legend className="mb-1 text-sm text-stone-600">Источник данных</legend>
+          <div className="inline-flex gap-1 rounded-lg border border-stone-300 bg-white p-1">
+            {[
+              { label: 'Данные из файлов', erp: false },
+              { label: 'Снимок ERP', erp: true },
+            ].map((option) => (
+              <button key={option.label} type="button" aria-pressed={erp === option.erp}
+                onClick={() => { if (erp !== option.erp) setSearch(option.erp ? { source: 'erp' } : {}) }}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${
+                  erp === option.erp ? 'bg-primary-600 text-white' : 'text-stone-700 hover:bg-stone-100'
+                }`}>
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      {erp ? (
+        <>
+          <ErpSnapshotPicker snapshotId={snapshotId} disabled={isRunning}
+            onSelect={(id) => setSearch(id ? { snapshot_id: id } : { source: 'erp' })} />
+          {snapshotId && <SnapshotPlan key={snapshotId} snapshotId={snapshotId} />}
+        </>
+      ) : <FilePlan />}
+    </div>
   )
-  const [selectedFarm, setSelectedFarm] = useState<string>('')
+}
 
-  // Когда подтянулся список ферм — выбираем первую
-  useEffect(() => {
-    if (!selectedFarm && farms.length > 0) {
-      setSelectedFarm(farms[0])
-    }
-  }, [farms, selectedFarm])
+function FilePlan() {
+  const { data: years } = useYears()
+  const { planningYear, setPlanningYear } = useTargetsStore()
+  const year = planningYear ?? PLANNING_YEAR
+  const yearOptions = Array.from(new Set([year, PLANNING_YEAR, ...(years ?? [])])).sort((a, b) => b - a)
+  const targets = useCropTargetsPerFarm(year)
+  const farms = Object.keys(targets.data ?? {}).sort()
+  const [choice, setChoice] = useState('')
+  const farm = farms.includes(choice) ? choice : farms[0]
+  const { data: fields } = useFarmFields(farm, year)
+  const { data: cultures } = useAllOptimizableCultures()
+  const isRunning = useResultsStore((s) => s.isRunning)
+  if (targets.isLoading) return <LoadingSpinner />
+  return (
+    <>
+      <div className="flex flex-wrap items-end gap-3 text-sm text-stone-600">
+        <label>Хозяйство
+          <select className={selectClass} value={farm ?? ''} disabled={isRunning} onChange={(e) => setChoice(e.target.value)}>
+            {farms.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </label>
+        <label>Год планирования
+          <select className={selectClass} value={year} disabled={isRunning} onChange={(e) => setPlanningYear(Number(e.target.value))}>
+            {yearOptions.map((y) => <option key={y}>{y}</option>)}
+          </select>
+        </label>
+      </div>
+      {targets.isError && <p role="alert" className="text-sm text-red-700">Не удалось загрузить цели из файлов.</p>}
+      {targets.isSuccess && !farm && <p className="text-sm text-stone-600">За выбранный год нет хозяйств с целями.</p>}
+      {farm && targets.data && (
+        <PlanEditor key={JSON.stringify([farm, year])} selectedFarm={farm} effectiveYear={year}
+          initialTargets={targets.data[farm]} farmFields={fields} allCultures={cultures} />
+      )}
+    </>
+  )
+}
 
-  // Локальные цели именно для этой страницы (не трогаем глобальный store
-  // чтобы не путать с «все хозяйства»)
-  const [farmCultures, setFarmCultures] = useState<Record<string, number>>({})
+function SnapshotPlan({ snapshotId }: { snapshotId: string }) {
+  const snapshot = useSavedSnapshot(snapshotId)
+  if (snapshot.isLoading) return <LoadingSpinner />
+  const saved = snapshot.data
+  if (!saved) return <p role="alert" className="text-sm text-red-700">Не удалось открыть выбранный снимок.</p>
+  const data = saved.snapshot
+  const names = new Map(data.agro_rules.crops.map((c) => [c.crop_id, c.name]))
+  const targets = Object.fromEntries(Object.entries(data.crop_targets_ha).map(([id, ha]) => [names.get(id)!, ha]))
+  const fields = data.fields.map((field) => {
+    const crop = field.crop_history.find((h) => h.season === saved.season)
+    return { ...field, culture: crop ? names.get(crop.crop_id) : null }
+  })
+  return (
+    <>
+      <div className="space-y-2 rounded-xl border border-stone-200 bg-white p-4">
+        <h3 className="font-semibold">{saved.farm_name} · Сезон {saved.season} · Полей {fields.length}</h3>
+        <p className="text-sm text-stone-700">
+          Снимок ERP <b>{saved.version}</b> · Правила <b>{saved.rules_version}</b>. Поля, цели, история
+          и контуры для расчёта, проверки и карты берутся из этого снимка.
+        </p>
+        <p className="break-all text-xs text-stone-500">ID снимка {saved.snapshot_id}</p>
+        <Link className="text-sm text-primary-700 underline" to={`/map?snapshot_id=${encodeURIComponent(snapshotId)}`}>
+          Открыть карту снимка
+        </Link>
+      </div>
+      <PlanEditor selectedFarm={saved.farm_name} effectiveYear={saved.season} initialTargets={targets}
+        farmFields={fields} allCultures={Array.from(names.values())} snapshotId={snapshotId} />
+    </>
+  )
+}
 
-  // При смене фермы или загрузке дефолтов — перезаливаем таблицу
-  useEffect(() => {
-    if (selectedFarm && allFarmTargets?.[selectedFarm]) {
-      setFarmCultures({ ...allFarmTargets[selectedFarm] })
-    }
-  }, [selectedFarm, allFarmTargets])
+interface PlanEditorProps {
+  selectedFarm: string
+  effectiveYear: number
+  initialTargets: Record<string, number>
+  farmFields?: { field_id: string; subdivision: string | null; culture?: string | null; area_ha: number | null }[]
+  allCultures?: string[]
+  snapshotId?: string
+}
+
+function PlanEditor({ selectedFarm, effectiveYear, initialTargets, farmFields, allCultures, snapshotId }: PlanEditorProps) {
+  const navigate = useNavigate()
+  const {
+    hardRatio, softRatio, weightAdjacency, weightFactorScore,
+    setHardRatio, setSoftRatio, setWeightAdjacency, setWeightFactorScore,
+  } = useTargetsStore()
+  const [farmCultures, setFarmCultures] = useState(initialTargets)
+  const [submitted, setSubmitted] = useState(false)
 
   const sortedCultures = useMemo(
     () =>
@@ -93,7 +170,6 @@ export default function SinglePlanPage() {
     })
 
   // Список доступных культур для добавления (все - уже добавленные)
-  const { data: allCultures } = useAllOptimizableCultures()
   const [showAddPicker, setShowAddPicker] = useState(false)
   const cultureToAdd = useMemo(
     () =>
@@ -105,13 +181,6 @@ export default function SinglePlanPage() {
     setShowAddPicker(false)
   }
 
-  // === Исключение полей из планирования ===
-  // Поля берём из актуального снимка хозяйства (последний год с данными
-  // ≤ года планирования) — той же логикой, что и солвер. У части хозяйств в
-  // самом свежем глобальном году данных нет (напр. «Защитное Юг» — до 2025),
-  // поэтому фиксированный год вернул бы пусто. Запрос идёт только когда выбрано
-  // хозяйство (иначе вернулись бы все ~8500 полей → 100% CPU при рендере).
-  const { data: farmFields } = useFarmFields(selectedFarm || undefined, effectiveYear)
   const { data: nonTargetCategories } = useNonTargetCategories()
   const defaultCategory = nonTargetCategories?.[0] ?? 'Пар'
 
@@ -119,11 +188,6 @@ export default function SinglePlanPage() {
   const [excludedFields, setExcludedFields] = useState<Record<string, string>>({})
   const [fieldSearch, setFieldSearch] = useState('')
 
-  // Сбрасываем исключения при смене хозяйства
-  useEffect(() => {
-    setExcludedFields({})
-    setFieldSearch('')
-  }, [selectedFarm])
 
   const toggleFieldExcluded = (fieldId: string, on: boolean) =>
     setExcludedFields((prev) => {
@@ -157,59 +221,18 @@ export default function SinglePlanPage() {
 
   const handleRun = async () => {
     if (!selectedFarm) return
+    setSubmitted(true)
     const resultUrl = await run({
       cropTargetsOverride: { [selectedFarm]: farmCultures },
       planningYearOverride: effectiveYear,
       fieldOverridesOverride: excludedFields,
+      snapshotId,
     })
     if (resultUrl) navigate(resultUrl)
   }
 
-  if (isLoading) return <LoadingSpinner />
-
-  const yearOptions = (() => {
-    const set = new Set<number>([PLANNING_YEAR, ...(years ?? [])])
-    if (set.size === 0) set.add(effectiveYear)
-    return Array.from(set).sort((a, b) => b - a)
-  })()
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-stone-900">Планирование одного хозяйства</h2>
-          <p className="mt-1 text-sm text-stone-500">
-            Быстрый расчёт для отдельного хозяйства. Решение находится за секунды
-            (вместо минут для всех хозяйств сразу) и редко упирается в тайм-аут.
-          </p>
-        </div>
-        <div className="flex items-end gap-3">
-          <div>
-            <label className="block text-xs font-medium text-stone-500">Хозяйство</label>
-            <select
-              value={selectedFarm}
-              onChange={(e) => setSelectedFarm(e.target.value)}
-              className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            >
-              {farms.map((f) => (
-                <option key={f} value={f}>{f}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-stone-500">Год планирования</label>
-            <select
-              value={effectiveYear}
-              onChange={(e) => setPlanningYear(Number(e.target.value))}
-              className="mt-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            >
-              {yearOptions.map((y) => (
-                <option key={y} value={y}>{y}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Table */}
@@ -231,7 +254,9 @@ export default function SinglePlanPage() {
                       <td className="px-4 py-2.5 text-right">
                         <input
                           type="number"
-                          value={Math.round(area)}
+                          aria-label={`Целевая площадь, ${culture}, га`}
+                          value={snapshotId ? area : Math.round(area)}
+                          step={snapshotId ? 'any' : 1}
                           onChange={(e) => updateCulture(culture, Number(e.target.value))}
                           min={0}
                           max={100000}
@@ -323,6 +348,7 @@ export default function SinglePlanPage() {
                   <div key={f.field_id} className="flex items-center gap-3 px-4 py-2 hover:bg-stone-50">
                     <input
                       type="checkbox"
+                      aria-label={`Исключить поле ${f.field_id}`}
                       checked={excluded}
                       onChange={(e) => toggleFieldExcluded(f.field_id, e.target.checked)}
                       className="h-4 w-4 flex-shrink-0 accent-primary-600"
@@ -334,7 +360,7 @@ export default function SinglePlanPage() {
                           {[
                             f.subdivision,
                             f.culture,
-                            f.area_ha ? `${Math.round(f.area_ha)} га` : null,
+                            f.area_ha ? `${snapshotId ? f.area_ha : Math.round(f.area_ha)} га` : null,
                           ]
                             .filter(Boolean)
                             .join(' · ')}
@@ -423,16 +449,17 @@ export default function SinglePlanPage() {
                 <span title="Вес балла факторов формирования СПП в целевой функции. 0 — балл только показывается, но на план не влияет.">
                   Балл факторов СПП
                 </span>
-                <span className="font-semibold text-stone-900">{weightFactorScore}</span>
+                <span className="font-semibold text-stone-900">{snapshotId ? 0 : weightFactorScore}</span>
               </label>
               <input
                 type="range" min={0} max={9} step={1}
-                value={weightFactorScore}
+                value={snapshotId ? 0 : weightFactorScore}
+                disabled={!!snapshotId}
                 onChange={(e) => setWeightFactorScore(Number(e.target.value))}
                 className="mt-2 w-full accent-primary-600"
               />
               <p className="mt-1 text-xs text-stone-400">
-                Выше 9 балл начинает перевешивать ошибки севооборота
+                {snapshotId ? 'Снимок ERP не содержит реестра факторов СПП.' : 'Выше 9 балл начинает перевешивать ошибки севооборота'}
               </p>
             </div>
           </div>
@@ -461,14 +488,14 @@ export default function SinglePlanPage() {
               </>
             )}
           </button>
-          {statusMessage && (
+          {submitted && statusMessage && (
             <p className={'text-xs ' + (statusMessage.startsWith('Ошибка') ? 'text-red-600' : 'text-stone-500')}>
               {statusMessage}
             </p>
           )}
 
           <button
-            onClick={() => allFarmTargets?.[selectedFarm] && setFarmCultures({ ...allFarmTargets[selectedFarm] })}
+            onClick={() => setFarmCultures(initialTargets)}
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
           >
             <RotateCcw className="h-4 w-4" />

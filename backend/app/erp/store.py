@@ -56,10 +56,17 @@ def list_snapshots(farm_id: str | None, season: int | None) -> list[dict]:
         return conn.execute(query + " ORDER BY imported_at DESC, snapshot_id", params).fetchall()
 
 
-def get_snapshot(snapshot_id: UUID) -> dict | None:
+def get_snapshot(snapshot_id: UUID | str) -> dict | None:
     with db.connect() as conn:
         return conn.execute(
             f"SELECT {SUMMARY}, data || jsonb_build_object('agro_rules', "
             "(SELECT rules FROM erp_rule_sets WHERE version = s.rules_version)) AS snapshot "
             "FROM erp_snapshots s WHERE snapshot_id = %s", (snapshot_id,),
         ).fetchone()
+
+
+def require_snapshot(snapshot_id: UUID | str) -> dict:
+    row = get_snapshot(snapshot_id)
+    if row is None:
+        raise HTTPException(404, "Импортированный снимок не найден")
+    return row

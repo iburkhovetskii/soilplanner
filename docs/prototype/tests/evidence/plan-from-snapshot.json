@@ -1,0 +1,157 @@
+{
+  "case_id": "T-07",
+  "run_id": "R-10",
+  "date": "2026-12-04",
+  "build": "54bb5f5 + feature/plan-from-erp-snapshot working tree",
+  "snapshots": {
+    "v1": {
+      "snapshot_id": "28f5999f-96de-47fb-bfa8-33412f4f94c6",
+      "first_import_http": 201,
+      "repeat_import_http": 200,
+      "repeat_same_id": true,
+      "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420"
+    },
+    "v2": {
+      "snapshot_id": "e2948536-6b54-41ce-b669-d47f883febc5",
+      "first_import_http": 201,
+      "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420"
+    }
+  },
+  "jobs": {
+    "v1": {
+      "job_id": "61a7c44b-8dd8-4b77-9e3d-f5d8a84a8313",
+      "run_id": "61a7c44b-8dd8-4b77-9e3d-f5d8a84a8313",
+      "job_status": "done",
+      "attempts": 1,
+      "success": true,
+      "solver_status": "OPTIMAL",
+      "validation_errors": 0,
+      "result_snapshot_version": "v1",
+      "result_sha256": "b27f2279799324691a6813ba037db786557e3526af97b994518c83449f1483b8"
+    },
+    "v2": {
+      "job_id": "0b596707-204a-487b-bce9-c68893bcee0e",
+      "run_id": "0b596707-204a-487b-bce9-c68893bcee0e",
+      "job_status": "done",
+      "attempts": 1,
+      "error": null,
+      "success": false,
+      "solver_status": "INFEASIBLE",
+      "result_snapshot_version": "v2",
+      "message": "Все хозяйства завершились без решения (1). test farming: Жёсткие запреты по химии или предшественнику не оставляют допустимого назначения культур."
+    },
+    "file": {
+      "job_id": "a161ba8a-b0e9-4467-9f5f-0f8ab28d3e23",
+      "run_id": "a161ba8a-b0e9-4467-9f5f-0f8ab28d3e23",
+      "job_status": "done",
+      "success": true,
+      "solver_status": "OPTIMAL",
+      "has_snapshot_keys": false
+    }
+  },
+  "v1_plan_before_v2": {
+    "http": [
+      200,
+      200,
+      200
+    ],
+    "meta_snapshot": [
+      "28f5999f-96de-47fb-bfa8-33412f4f94c6",
+      "v1"
+    ],
+    "status": "OPTIMAL",
+    "assignments": {
+      "DEMO-03": "Горох",
+      "DEMO-01": "Яр.пшеница мягкая",
+      "DEMO-04": "Горох",
+      "DEMO-02": "Яр.пшеница мягкая",
+      "DEMO-05": "Горох",
+      "DEMO-06": "Горох"
+    },
+    "areas_ha": {
+      "Горох": 160.0,
+      "Яр.пшеница мягкая": 80.0
+    },
+    "result_sha256": "b27f2279799324691a6813ba037db786557e3526af97b994518c83449f1483b8",
+    "map_fields": [
+      "DEMO-01",
+      "DEMO-02",
+      "DEMO-03",
+      "DEMO-04",
+      "DEMO-05",
+      "DEMO-06"
+    ],
+    "map_geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420",
+    "png_sha256": "6c9c3f92ac1696f3e4ee260fb408f466b133af669303b3f0dc9fd2f40720d52a"
+  },
+  "after_restart_with_erp_stopped": {
+    "v1_plan_after_restart": {
+      "http": [
+        200,
+        200,
+        200
+      ],
+      "meta_snapshot": [
+        "28f5999f-96de-47fb-bfa8-33412f4f94c6",
+        "v1"
+      ],
+      "status": "OPTIMAL",
+      "assignments": {
+        "DEMO-03": "Горох",
+        "DEMO-01": "Яр.пшеница мягкая",
+        "DEMO-04": "Горох",
+        "DEMO-02": "Яр.пшеница мягкая",
+        "DEMO-05": "Горох",
+        "DEMO-06": "Горох"
+      },
+      "areas_ha": {
+        "Горох": 160.0,
+        "Яр.пшеница мягкая": 80.0
+      },
+      "result_sha256": "b27f2279799324691a6813ba037db786557e3526af97b994518c83449f1483b8",
+      "map_fields": [
+        "DEMO-01",
+        "DEMO-02",
+        "DEMO-03",
+        "DEMO-04",
+        "DEMO-05",
+        "DEMO-06"
+      ],
+      "map_geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420",
+      "png_sha256": "6c9c3f92ac1696f3e4ee260fb408f466b133af669303b3f0dc9fd2f40720d52a"
+    },
+    "v1_unchanged": {
+      "assignments": true,
+      "result_sha256": true,
+      "map_fields": true,
+      "map_geometry_sha256": true,
+      "png_sha256": true
+    },
+    "v1_result_equals_job_result": true,
+    "v1_map_equals_v1_snapshot_geometry": true,
+    "file_plan_unchanged": true,
+    "history": {
+      "v1_listed_with_version": "v1",
+      "v2_listed": false,
+      "file_listed_without_snapshot": true
+    },
+    "v1_recalculated_after_restart": {
+      "job_status": "done",
+      "solver_status": "OPTIMAL",
+      "same_assignments": true
+    }
+  },
+  "api_errors": {
+    "unknown_snapshot": 404,
+    "planning_year_2025_on_v1": 422,
+    "malformed_snapshot_id": 422
+  },
+  "browser_after_restart": {
+    "snapshot_selected_without_erp": true,
+    "snapshot_fact_year": 2026,
+    "snapshot_fact_polygons": 6,
+    "v2_infeasible_in_ui": true,
+    "v1_reopened_with_version": true,
+    "v1_plan_polygons": 6
+  }
+}

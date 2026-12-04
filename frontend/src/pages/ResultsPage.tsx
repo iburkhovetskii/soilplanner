@@ -180,6 +180,7 @@ function ResultView({ runId }: { runId: string | null }) {
       optimized_plan: plan,
       farm: imgFarm || null,
       planning_year: runMeta?.planningYear,
+      snapshot_id: result.snapshot_id ?? null,
     })
       .then((blob) => {
         if (cancelled) return
@@ -214,6 +215,14 @@ function ResultView({ runId }: { runId: string | null }) {
             <span>
               <span className="text-stone-500">Год плана: </span>
               <b className="text-stone-900">{runMeta.planningYear}</b>
+            </span>
+            <span>
+              <span className="text-stone-500">Данные: </span>
+              <b className="text-stone-900">
+                {result?.snapshot_id
+                  ? `снимок ERP ${result.snapshot_version} · правила ${result.rules_version}`
+                  : 'файловая выгрузка'}
+              </b>
             </span>
             <span className="text-xs text-stone-400">
               ID запуска: {runMeta.runId} · {fmtDateTime(runMeta.runAt)}
@@ -316,6 +325,7 @@ function ResultView({ runId }: { runId: string | null }) {
                       <tr key={m.run_id} className="hover:bg-stone-50">
                         <td className="px-4 py-2 text-stone-800">
                           {farmLabel(metaToRunMeta(m))}
+                          {m.snapshot_version && <span className="text-stone-500"> · снимок ERP {m.snapshot_version}</span>}
                           <div className="text-xs text-stone-500">{m.run_id}</div>
                         </td>
                         <td className="px-4 py-2 text-stone-500">{fmtDateTime(Date.parse(m.created_at))}</td>

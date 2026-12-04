@@ -103,14 +103,16 @@ def build_culture_mapping_for_intervals(safe_intervals: dict, opt_cultures: list
 def analyze_original_chemical_violations(
     df_sev: pd.DataFrame,
     safe_intervals: dict,
-    planning_year: int = 2026
+    planning_year: int = 2026,
+    *,
+    exact_crop_names: bool = False,
 ) -> list[dict]:
     """Анализ нарушений химических ограничений в исходных данных."""
     from app.core.helpers import is_perennial
 
     all_cultures = df_sev['culture_unified'].dropna().unique()
     opt_cultures = [c for c in all_cultures if not is_perennial(c)]
-    culture_mapping_intervals = build_culture_mapping_for_intervals(safe_intervals, opt_cultures)
+    culture_mapping_intervals = {} if exact_crop_names else build_culture_mapping_for_intervals(safe_intervals, opt_cultures)
 
     df_year = df_sev[df_sev['year'] == planning_year]
 

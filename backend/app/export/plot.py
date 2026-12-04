@@ -89,9 +89,13 @@ def _draw_panel(ax, rows, geoms, color_map, title):
 
 
 def render_plan_png(plan_rows: list[dict], farm: str | None = None,
-                    planning_year: int | None = None) -> bytes:
-    """PNG плана: панель на каждое хозяйство (или одно, если farm задан)."""
-    geoms = load_field_geometries()
+                    planning_year: int | None = None, geometries: dict | None = None) -> bytes:
+    """PNG плана: панель на каждое хозяйство (или одно, если farm задан).
+
+    geometries — контуры в формате load_field_geometries(), например из снимка
+    ERP. None — контуры файловой выгрузки.
+    """
+    geoms = load_field_geometries() if geometries is None else geometries
 
     rows = [r for r in plan_rows if (farm is None or r.get("farm") == farm)]
     if not rows:
