@@ -38,5 +38,6 @@ docker compose exec backend python -m app.jobs.import_history
 ## Материалы прототипа
 
 - [Сценарий защиты S-01](docs/prototype/README.md) — два плана одного хозяйства, проверка истории и запрос с невыполнимыми целями.
+- [Учебная ERP и контракт обмена](docs/prototype/erp-contract.md) — запуск отдельного источника, каталог хозяйств и две версии снимка на один сезон.
 - [Кейсы и фактические результаты](docs/prototype/tests/results.yaml) · [Готовые запросы к API](demo/requests/).
 - [Карта пользовательских историй](docs/prototype/usm.yaml) · [Диаграммы C4](docs/prototype/architecture/workspace.dsl) · [Критический путь](docs/prototype/architecture/path.yaml).

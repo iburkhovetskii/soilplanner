@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "farm": {"farm_id": "demo-farm", "name": "Учебное хозяйство"},
+  "season": 2026,
+  "version": "v1",
+  "fields": [
+    {
+      "field_id": "DEMO-01",
+      "subdivision": "Учебный участок 1",
+      "area_ha": 40,
+      "land_type": "Пашня",
+      "fertility_score": 60,
+      "geometry": {"type": "Polygon", "coordinates": [[[37.5, 54.3], [37.5085, 54.3], [37.5085, 54.3065], [37.5, 54.3065], [37.5, 54.3]]]},
+      "crop_history": [
+        {"season": 2025, "crop_id": "DEMO-WHEAT", "tillage": "минимальная"},
+        {"season": 2026, "crop_id": "DEMO-WHEAT", "tillage": "минимальная"}
+      ],
+      "treatments": [{"season": 2025, "product": "Демо-препарат", "active_substances": ["демо-вещество"]}]
+    },
+    {
+      "field_id": "DEMO-02",
+      "subdivision": "Учебный участок 1",
+      "area_ha": 40,
+      "land_type": "Пашня",
+      "fertility_score": 60,
+      "geometry": {"type": "Polygon", "coordinates": [[[37.511, 54.3], [37.5195, 54.3], [37.5195, 54.3065], [37.511, 54.3065], [37.511, 54.3]]]},
+      "crop_history": [
+        {"season": 2025, "crop_id": "DEMO-WHEAT", "tillage": "минимальная"},
+        {"season": 2026, "crop_id": "DEMO-WHEAT", "tillage": "минимальная"}
+      ],
+      "treatments": [{"season": 2025, "product": "Демо-препарат", "active_substances": ["демо-вещество"]}]
+    },
+    {
+      "field_id": "DEMO-03",
+      "subdivision": "Учебный участок 1",
+      "area_ha": 40,
+      "land_type": "Пашня",
+      "fertility_score": 60,
+      "geometry": {"type": "Polygon", "coordinates": [[[37.522, 54.3], [37.5305, 54.3], [37.5305, 54.3065], [37.522, 54.3065], [37.522, 54.3]]]},
+      "crop_history": [
+        {"season": 2025, "crop_id": "DEMO-PEAS", "tillage": "минимальная"},
+        {"season": 2026, "crop_id": "DEMO-WHEAT", "tillage": "минимальная"}
+      ],
+      "treatments": []
+    },
+    {
+      "field_id": "DEMO-04",
+      "subdivision": "Учебный участок 2",
+      "area_ha": 40,
+      "land_type": "Пашня",
+      "fertility_score": 60,
+      "geometry": {"type": "Polygon", "coordinates": [[[37.5, 54.316], [37.5085, 54.316], [37.5085, 54.3225], [37.5, 54.3225], [37.5, 54.316]]]},
+      "crop_history": [
+        {"season": 2025, "crop_id": "DEMO-WHEAT", "tillage": "минимальная"},
+        {"season": 2026, "crop_id": "DEMO-PEAS", "tillage": "минимальная"}
+      ],
+      "treatments": []
+    },
+    {
+      "field_id": "DEMO-05",
+      "subdivision": "Учебный участок 2",
+      "area_ha": 40,
+      "land_type": "Пашня",
+      "fertility_score": 60,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.511, 54.316], [37.5195, 54.316], [37.5195, 54.3225], [37.511, 54.3225], [37.511, 54.316]]]
+      },
+      "crop_history": [
+        {"season": 2025, "crop_id": "DEMO-WHEAT", "tillage": "минимальная"},
+        {"season": 2026, "crop_id": "DEMO-PEAS", "tillage": "минимальная"}
+      ],
+      "treatments": []
+    },
+    {
+      "field_id": "DEMO-06",
+      "subdivision": "Учебный участок 2",
+      "area_ha": 40,
+      "land_type": "Пашня",
+      "fertility_score": 60,
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[37.522, 54.316], [37.5305, 54.316], [37.5305, 54.3225], [37.522, 54.3225], [37.522, 54.316]]]
+      },
+      "crop_history": [
+        {"season": 2025, "crop_id": "DEMO-PEAS", "tillage": "минимальная"},
+        {"season": 2026, "crop_id": "DEMO-WHEAT", "tillage": "минимальная"}
+      ],
+      "treatments": []
+    }
+  ],
+  "crop_targets_ha": {"DEMO-WHEAT": 160, "DEMO-PEAS": 80},
+  "agro_rules": {
+    "version": "demo-rules-1",
+    "crops": [
+      {"crop_id": "DEMO-WHEAT", "name": "Яр.пшеница мягкая", "years_to_return": 2, "max_consecutive_years": 3},
+      {"crop_id": "DEMO-PEAS", "name": "Горох", "years_to_return": 2, "max_consecutive_years": 3}
+    ],
+    "predecessor_compatibility": [
+      {"predecessor_crop_id": "DEMO-WHEAT", "successor_crop_id": "DEMO-WHEAT", "score": 1},
+      {"predecessor_crop_id": "DEMO-PEAS", "successor_crop_id": "DEMO-WHEAT", "score": 1},
+      {"predecessor_crop_id": "DEMO-WHEAT", "successor_crop_id": "DEMO-PEAS", "score": 1},
+      {"predecessor_crop_id": "DEMO-PEAS", "successor_crop_id": "DEMO-PEAS", "score": 1}
+    ],
+    "safe_intervals": [{"active_substance": "демо-вещество", "crop_id": "DEMO-PEAS", "interval_days": 1095}]
+  }
+}
