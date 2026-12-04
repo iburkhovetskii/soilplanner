@@ -17,6 +17,7 @@ from app.optimization.router import router as optimization_router
 from app.export.router import router as export_router
 from app.factors.router import router as factors_router
 from app.jobs.router import router as jobs_router
+from app.erp.router import router as erp_router
 
 
 settings.logs_dir.mkdir(parents=True, exist_ok=True)
@@ -76,6 +77,7 @@ app.include_router(optimization_router)
 app.include_router(export_router)
 app.include_router(factors_router)
 app.include_router(jobs_router)
+app.include_router(erp_router)
 
 
 @app.on_event("startup")

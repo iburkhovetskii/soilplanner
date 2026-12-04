@@ -3,14 +3,15 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
-from .models import FarmListing, FarmSnapshot, Revision
+from backend.erp_contract import FarmListing, FarmSnapshot, Revision
+
 
 class Utf8JSONResponse(JSONResponse):
     # Windows PowerShell 5 использует эту кодировку для названий хозяйств и культур.
     media_type = "application/json; charset=utf-8"
 
 
-app = FastAPI(title="Учебная ERP растениеводства", version="1.0", default_response_class=Utf8JSONResponse)
+app = FastAPI(title="Тестовая ERP растениеводства", version="1.0", default_response_class=Utf8JSONResponse)
 
 
 def load_snapshots() -> dict[tuple[str, int, str], FarmSnapshot]:
@@ -22,7 +23,7 @@ def load_snapshots() -> dict[tuple[str, int, str], FarmSnapshot]:
             raise ValueError(f"{path.name}: повторная версия снимка {key}")
         snapshots[key] = snapshot
     if not snapshots:
-        raise ValueError("Каталог учебных снимков пуст")
+        raise ValueError("Каталог тестовых снимков пуст")
     return snapshots
 
 

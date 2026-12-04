@@ -1,2 +1,2 @@
 id,order,category,name,data_type,role,role_raw,weight,norm_kind,unit,data_source,description,notes
-predecessor_value,1,Агротехника,Ценность как предшественника,Float,bonus,Долгосрочный оптимизатор,1,flag,,история культур,Учебный фактор,
+predecessor_value,1,Агротехника,Ценность как предшественника,Float,bonus,Долгосрочный оптимизатор,1,flag,,история культур,Тестовый фактор,

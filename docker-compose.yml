@@ -16,6 +16,7 @@ x-backend: &backend
   environment:
     DATABASE_URL: postgresql://${POSTGRES_USER:-soil}:${POSTGRES_PASSWORD:-soil}@postgres:5432/soil
     CELERY_BROKER_URL: amqp://${RABBITMQ_USER:-soil}:${RABBITMQ_PASSWORD:-soil}@rabbitmq:5672//
+    ERP_BASE_URL: ${ERP_BASE_URL:-http://erp-mock:8000}
   depends_on:
     postgres:
       condition: service_healthy
@@ -24,7 +25,10 @@ x-backend: &backend
 
 services:
   erp-mock:
-    build: ./erp_mock
+    build:
+      context: ./erp_mock
+      additional_contexts:
+        contract: ./backend/erp_contract
     profiles: [erp]
     ports:
       - "127.0.0.1:8010:8000"
