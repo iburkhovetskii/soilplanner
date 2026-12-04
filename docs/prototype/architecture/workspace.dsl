@@ -1,4 +1,4 @@
-workspace "Soil Planner" "Сценарий S-01 с историей расчётов в PostgreSQL" {
+workspace "Soil Planner" "Планирование одного хозяйства, фоновый расчёт и импорт снимков ERP" {
     !impliedRelationships false
 
     model {

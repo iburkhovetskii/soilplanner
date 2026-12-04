@@ -8,8 +8,8 @@ x-backend: &backend
     # Логи — на хост. Архив старых расчётов нужен только для команды импорта.
     - ./backend/logs:/app/logs
     - ./backend/results:/app/results:ro
-    # Справочники заказчика (не в git): SOIL_DATA_DIR=/путь/к/data docker compose up
-    - ${SOIL_DATA_DIR:-./backend/data}:/app/data:ro
+    # По умолчанию тестовые данные; для другой выгрузки задайте SOIL_DATA_DIR.
+    - ${SOIL_DATA_DIR:-./demo/data}:/app/data:ro
   env_file:
     - path: .env
       required: false
@@ -76,7 +76,7 @@ services:
     volumes:
       - rabbitmq:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "5672"]
       interval: 5s
       retries: 20
 

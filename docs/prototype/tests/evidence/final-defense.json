@@ -1,0 +1,730 @@
+{
+  "scenario_id": "S-01",
+  "build": "e97db0dfd61fe6940ca1f1745a955cf4814a5bfa",
+  "started_at_utc": "2026-12-04T17:11:47.153098+00:00",
+  "environment": {
+    "compose_project": "soilplanner-defense-qa",
+    "file_data": "demo/data",
+    "method": "HTTP через прокси фронтенда, отдельный Celery-воркер и изолированный PostgreSQL",
+    "api_timing": "Монотонное время HTTP-запроса с чтением тела, без разбора JSON. Завершение задания фиксируется первым ответом done при опросе с паузой 0,2 с.",
+    "images": {
+      "backend": "soilplanner-defense-backend:e97db0d",
+      "erp-mock": "soilplanner-defense-erp:e97db0d",
+      "frontend": "soilplanner-defense-frontend:e97db0d",
+      "postgres": "postgres:16-alpine",
+      "rabbitmq": "rabbitmq:3-management",
+      "worker": "soilplanner-defense-backend:e97db0d"
+    },
+    "container_image_ids": {
+      "backend": "sha256:0f6d1183ad96073745089649609e8616f98a43c0a3444ca1b079676fb7824835",
+      "worker": "sha256:0f6d1183ad96073745089649609e8616f98a43c0a3444ca1b079676fb7824835",
+      "frontend": "sha256:ad48270a4fc04415d16beecb658dce26f8edfdce987a9c3a143361a4651052a3",
+      "erp-mock": "sha256:14ca8ac3832720b318ca3b3af22a152503a339a55a1d980f1ea617eb13df378a"
+    },
+    "worker_readiness": "После перезапуска контрольный запрос Celery inspect ping вернул pong перед повтором T-01."
+  },
+  "farm": "test farming",
+  "planning_year": 2026,
+  "cases": {
+    "T-01": {
+      "request_file": "demo/requests/T-01.json",
+      "request": {
+        "planning_year": 2026,
+        "crop_targets": {
+          "test farming": {
+            "Яр.пшеница мягкая": 160,
+            "Горох": 80
+          }
+        },
+        "hard_ratio": 0.9,
+        "soft_ratio": 1,
+        "weight_compactness": 0,
+        "weight_adjacency": 2,
+        "weight_factor_score": 3
+      },
+      "job_id": "99d11f58-d29d-4ac5-9674-8778f8452dbf",
+      "run_id": "99d11f58-d29d-4ac5-9674-8778f8452dbf",
+      "job_status": "done",
+      "solver_status": "OPTIMAL",
+      "success": true,
+      "finished_at": "2026-12-04T17:11:52.881328+00:00",
+      "attempts": 1,
+      "process_count": 1,
+      "enqueue_http": 202,
+      "enqueue_s": 0.399,
+      "status_get_s": [
+        0.044,
+        0.062,
+        0.038,
+        0.038,
+        0.047,
+        0.061,
+        0.041,
+        0.048,
+        0.039
+      ],
+      "submitted_to_done_observed_s": 2.422,
+      "validation": {
+        "errors": [],
+        "is_valid": true
+      },
+      "saved_plan": {
+        "run_id": "99d11f58-d29d-4ac5-9674-8778f8452dbf",
+        "comparison": [
+          {
+            "farm": "test farming",
+            "actual": 160.0,
+            "target": 160,
+            "culture": "Яр.пшеница мягкая",
+            "percent": 100.0
+          },
+          {
+            "farm": "test farming",
+            "actual": 80.0,
+            "target": 80,
+            "culture": "Горох",
+            "percent": 100.0
+          }
+        ],
+        "result_sha256": "893e26018a74c66d1065c4b54d15fc4bc703292757b07a66ab5b6d06a26e3b35",
+        "snapshot_version": null,
+        "map": {
+          "contours": 6,
+          "assignments": {
+            "DEMO-03": "Яр.пшеница мягкая",
+            "DEMO-01": "Яр.пшеница мягкая",
+            "DEMO-06": "Яр.пшеница мягкая",
+            "DEMO-02": "Яр.пшеница мягкая",
+            "DEMO-05": "Горох",
+            "DEMO-04": "Горох"
+          },
+          "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420",
+          "map_sha256": "e15b55a127d5c1375b25556d948b7521cf31e2096be2dcad5491b38c63112e5f"
+        },
+        "png_sha256": "bf7be7149363f46f69832c76ce9a6f32f1fdae779a68b3d8b8705398bb467a69",
+        "png_bytes": 24695,
+        "result_get_s": 0.063,
+        "map_get_s": 0.039,
+        "png_post_s": 0.736
+      }
+    },
+    "T-02": {
+      "request_file": "demo/requests/T-02.json",
+      "request": {
+        "planning_year": 2026,
+        "crop_targets": {
+          "test farming": {
+            "Яр.пшеница мягкая": 80,
+            "Горох": 160
+          }
+        },
+        "hard_ratio": 0.9,
+        "soft_ratio": 1,
+        "weight_compactness": 0,
+        "weight_adjacency": 2,
+        "weight_factor_score": 3
+      },
+      "job_id": "83c83e0c-ab54-4fde-b1f2-614b8672032a",
+      "run_id": "83c83e0c-ab54-4fde-b1f2-614b8672032a",
+      "job_status": "done",
+      "solver_status": "OPTIMAL",
+      "success": true,
+      "finished_at": "2026-12-04T17:11:54.196773+00:00",
+      "attempts": 1,
+      "process_count": 1,
+      "enqueue_http": 202,
+      "enqueue_s": 0.097,
+      "status_get_s": [
+        0.049,
+        0.043
+      ],
+      "submitted_to_done_observed_s": 0.39,
+      "validation": {
+        "errors": [],
+        "is_valid": true
+      },
+      "saved_plan": {
+        "run_id": "83c83e0c-ab54-4fde-b1f2-614b8672032a",
+        "comparison": [
+          {
+            "farm": "test farming",
+            "actual": 160.0,
+            "target": 160,
+            "culture": "Горох",
+            "percent": 100.0
+          },
+          {
+            "farm": "test farming",
+            "actual": 80.0,
+            "target": 80,
+            "culture": "Яр.пшеница мягкая",
+            "percent": 100.0
+          }
+        ],
+        "result_sha256": "129d67c8d0c15c9fd2175ccb52f94f49f250bb899cbbd977e2342599f18179b9",
+        "snapshot_version": null,
+        "map": {
+          "contours": 6,
+          "assignments": {
+            "DEMO-03": "Горох",
+            "DEMO-01": "Яр.пшеница мягкая",
+            "DEMO-06": "Горох",
+            "DEMO-02": "Яр.пшеница мягкая",
+            "DEMO-05": "Горох",
+            "DEMO-04": "Горох"
+          },
+          "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420",
+          "map_sha256": "53758637ca9b25a6ddb2db9484ac998cb1e90f269cc545ed44a519288e7a0b10"
+        },
+        "png_sha256": "6c9c3f92ac1696f3e4ee260fb408f466b133af669303b3f0dc9fd2f40720d52a",
+        "png_bytes": 24695,
+        "result_get_s": 0.061,
+        "map_get_s": 0.037,
+        "png_post_s": 0.176
+      },
+      "old_plan_after_new_run": {
+        "same_result": true,
+        "same_map": true,
+        "same_png": true,
+        "run_id": "99d11f58-d29d-4ac5-9674-8778f8452dbf",
+        "result_get_s": 0.061,
+        "map_get_s": 0.056,
+        "png_post_s": 0.156
+      }
+    },
+    "T-03": {
+      "request_file": "demo/requests/T-03.json",
+      "request": {
+        "planning_year": 2026,
+        "crop_targets": {
+          "test farming": {
+            "Яр.пшеница мягкая": 40,
+            "Горох": 200
+          }
+        },
+        "hard_ratio": 0.9,
+        "soft_ratio": 1,
+        "weight_compactness": 0,
+        "weight_adjacency": 2,
+        "weight_factor_score": 3
+      },
+      "job_id": "d46943a8-e4c6-4ddb-bc74-dab1dd4c8b9a",
+      "run_id": "d46943a8-e4c6-4ddb-bc74-dab1dd4c8b9a",
+      "job_status": "done",
+      "solver_status": "INFEASIBLE",
+      "success": false,
+      "finished_at": "2026-12-04T17:11:55.181855+00:00",
+      "attempts": 1,
+      "process_count": 1,
+      "enqueue_http": 202,
+      "enqueue_s": 0.076,
+      "status_get_s": [
+        0.044,
+        0.029
+      ],
+      "submitted_to_done_observed_s": 0.349,
+      "message": "Все хозяйства завершились без решения (1). test farming: Жёсткие запреты по химии или предшественнику не оставляют допустимого назначения культур.",
+      "in_successful_history": false,
+      "history_unchanged": true,
+      "peas_hard_minimum_ha": 180,
+      "peas_eligible_area_ha": 160
+    },
+    "T-05": {
+      "catalog": [
+        {
+          "farm_id": "demo-farm",
+          "name": "test farming",
+          "snapshots": [
+            {
+              "season": 2026,
+              "version": "v1"
+            },
+            {
+              "season": 2026,
+              "version": "v2"
+            }
+          ]
+        }
+      ],
+      "snapshots": {
+        "v1": {
+          "snapshot_id": "7d26968e-0823-40dd-bc43-970f034be0fa",
+          "version": "v1",
+          "fields": 6,
+          "demo_03_treatments": [],
+          "snapshot_sha256": "57d21b238b6fbc39767d5367506661eb415317b82a3b6ddd84cd064acae34244",
+          "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420"
+        },
+        "v2": {
+          "snapshot_id": "8ee7b20e-398f-41f0-bba8-406d04fa14eb",
+          "version": "v2",
+          "fields": 6,
+          "demo_03_treatments": [
+            {
+              "season": 2025,
+              "product": "Демо-препарат",
+              "active_substances": [
+                "демо-вещество"
+              ]
+            }
+          ],
+          "snapshot_sha256": "721dfa7359e3c893e279d29402c8b3cf2a72f1cde95c69931dc9072038c8d875",
+          "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420"
+        }
+      },
+      "treatment_difference": {
+        "field_id": "DEMO-03",
+        "year": 2025
+      },
+      "same_fields_geometry_history_targets_rules": true,
+      "peas_eligible_area_ha": {
+        "v1": 160,
+        "v2": 120
+      },
+      "peas_hard_minimum_ha": 144,
+      "source_http": {
+        "catalog_http": 200,
+        "snapshot_http": {
+          "v1": 200,
+          "v2": 200
+        },
+        "reread_v1_unchanged": true
+      }
+    },
+    "T-07": {
+      "v1": {
+        "request_file": "demo/requests/T-02.json",
+        "request": {
+          "planning_year": 2026,
+          "crop_targets": {
+            "test farming": {
+              "Яр.пшеница мягкая": 80,
+              "Горох": 160
+            }
+          },
+          "hard_ratio": 0.9,
+          "soft_ratio": 1,
+          "weight_compactness": 0,
+          "weight_adjacency": 2,
+          "weight_factor_score": 3,
+          "snapshot_id": "7d26968e-0823-40dd-bc43-970f034be0fa"
+        },
+        "job_id": "12f56aea-6322-422d-a0ed-2fd79068aae4",
+        "run_id": "12f56aea-6322-422d-a0ed-2fd79068aae4",
+        "job_status": "done",
+        "solver_status": "OPTIMAL",
+        "success": true,
+        "finished_at": "2026-12-04T17:11:55.952088+00:00",
+        "attempts": 1,
+        "process_count": 1,
+        "enqueue_http": 202,
+        "enqueue_s": 0.105,
+        "status_get_s": [
+          0.032,
+          0.034
+        ],
+        "submitted_to_done_observed_s": 0.371,
+        "snapshot_id": "7d26968e-0823-40dd-bc43-970f034be0fa",
+        "snapshot_version": "v1",
+        "rules_version": "demo-rules-1",
+        "farm_id": "demo-farm",
+        "validation": {
+          "errors": [],
+          "is_valid": true
+        },
+        "saved_plan": {
+          "run_id": "12f56aea-6322-422d-a0ed-2fd79068aae4",
+          "comparison": [
+            {
+              "farm": "test farming",
+              "actual": 160.0,
+              "target": 160,
+              "culture": "Горох",
+              "percent": 100.0
+            },
+            {
+              "farm": "test farming",
+              "actual": 80.0,
+              "target": 80,
+              "culture": "Яр.пшеница мягкая",
+              "percent": 100.0
+            }
+          ],
+          "result_sha256": "2262c2382c8e64892688d8dbc79b3457da9aa2ea1ecc54c100c5b2c9b151fa41",
+          "snapshot_version": "v1",
+          "map": {
+            "contours": 6,
+            "assignments": {
+              "DEMO-03": "Горох",
+              "DEMO-01": "Яр.пшеница мягкая",
+              "DEMO-06": "Горох",
+              "DEMO-02": "Яр.пшеница мягкая",
+              "DEMO-05": "Горох",
+              "DEMO-04": "Горох"
+            },
+            "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420",
+            "map_sha256": "b67adc9edec356118fb31f6e484232d0d6bb6d47f66eb84b3cf4de508b7995b6",
+            "snapshot_id": "7d26968e-0823-40dd-bc43-970f034be0fa",
+            "snapshot_version": "v1",
+            "rules_version": "demo-rules-1"
+          },
+          "png_sha256": "6c9c3f92ac1696f3e4ee260fb408f466b133af669303b3f0dc9fd2f40720d52a",
+          "png_bytes": 24695,
+          "result_get_s": 0.049,
+          "map_get_s": 0.075,
+          "png_post_s": 0.19
+        }
+      },
+      "v2": {
+        "request_file": "demo/requests/T-02.json",
+        "request": {
+          "planning_year": 2026,
+          "crop_targets": {
+            "test farming": {
+              "Яр.пшеница мягкая": 80,
+              "Горох": 160
+            }
+          },
+          "hard_ratio": 0.9,
+          "soft_ratio": 1,
+          "weight_compactness": 0,
+          "weight_adjacency": 2,
+          "weight_factor_score": 3,
+          "snapshot_id": "8ee7b20e-398f-41f0-bba8-406d04fa14eb"
+        },
+        "job_id": "3488c0fa-053d-4cdf-97f2-19ec30319eb9",
+        "run_id": "3488c0fa-053d-4cdf-97f2-19ec30319eb9",
+        "job_status": "done",
+        "solver_status": "INFEASIBLE",
+        "success": false,
+        "finished_at": "2026-12-04T17:11:57.026378+00:00",
+        "attempts": 1,
+        "process_count": 1,
+        "enqueue_http": 202,
+        "enqueue_s": 0.109,
+        "status_get_s": [
+          0.046,
+          0.069
+        ],
+        "submitted_to_done_observed_s": 0.425,
+        "snapshot_id": "8ee7b20e-398f-41f0-bba8-406d04fa14eb",
+        "snapshot_version": "v2",
+        "rules_version": "demo-rules-1",
+        "farm_id": "demo-farm",
+        "message": "Все хозяйства завершились без решения (1). test farming: Жёсткие запреты по химии или предшественнику не оставляют допустимого назначения культур.",
+        "in_successful_history": false
+      },
+      "v1_after_v2": {
+        "same_result": true,
+        "same_map": true,
+        "same_png": true,
+        "run_id": "12f56aea-6322-422d-a0ed-2fd79068aae4",
+        "result_get_s": 0.068,
+        "map_get_s": 0.072,
+        "png_post_s": 0.185
+      },
+      "history_after_infeasible_unchanged": true,
+      "v1_after_restart_erp_offline": {
+        "same_result": true,
+        "same_map": true,
+        "same_png": true,
+        "run_id": "12f56aea-6322-422d-a0ed-2fd79068aae4",
+        "result_get_s": 0.076,
+        "map_get_s": 0.093,
+        "png_post_s": 0.208
+      },
+      "v1_ui_after_restart": {
+        "run_id": "12f56aea-6322-422d-a0ed-2fd79068aae4",
+        "area_ha": {
+          "Горох": 160,
+          "Яр.пшеница мягкая": 80
+        },
+        "same_assignments": true,
+        "png_loaded": true,
+        "interactive_contours": 6,
+        "map_click_to_render_s": 0.236,
+        "returned_to_same_run": true
+      },
+      "v1_new_solve_erp_offline": {
+        "catalog_http": 503,
+        "job_id": "9856ddef-7bb4-446a-ac7d-e8e0dd196c94",
+        "run_id": "9856ddef-7bb4-446a-ac7d-e8e0dd196c94",
+        "status": "queued",
+        "worker_status": "done",
+        "process_count": 1,
+        "solver_status": "OPTIMAL",
+        "validation": {
+          "errors": [],
+          "is_valid": true
+        },
+        "snapshot_id": "7d26968e-0823-40dd-bc43-970f034be0fa"
+      }
+    },
+    "T-04": {
+      "method": "api + ui",
+      "restarted_services": [
+        "backend",
+        "frontend",
+        "postgres",
+        "rabbitmq",
+        "worker"
+      ],
+      "postgres_volume": "soilplanner-defense-qa_pgdata-defense",
+      "services_started_at_before": {
+        "backend": "2026-12-04T17:11:45.623937137Z",
+        "frontend": "2026-12-04T17:10:42.013487936Z",
+        "postgres": "2026-12-04T17:11:36.716860573Z",
+        "rabbitmq": "2026-12-04T17:10:43.39989029Z",
+        "worker": "2026-12-04T17:11:45.200706186Z"
+      },
+      "services_started_at_after": {
+        "backend": "2026-12-04T17:12:07.066063056Z",
+        "frontend": "2026-12-04T17:12:05.433836823Z",
+        "postgres": "2026-12-04T17:12:05.472935231Z",
+        "rabbitmq": "2026-12-04T17:12:07.079269912Z",
+        "worker": "2026-12-04T17:12:06.09135684Z"
+      },
+      "restart_to_login_s": 7.624,
+      "T-01": {
+        "same_result": true,
+        "same_map": true,
+        "same_png": true,
+        "run_id": "99d11f58-d29d-4ac5-9674-8778f8452dbf",
+        "result_get_s": 0.053,
+        "map_get_s": 0.047,
+        "png_post_s": 0.86
+      },
+      "T-02": {
+        "same_result": true,
+        "same_map": true,
+        "same_png": true,
+        "run_id": "83c83e0c-ab54-4fde-b1f2-614b8672032a",
+        "result_get_s": 0.054,
+        "map_get_s": 0.063,
+        "png_post_s": 0.205
+      },
+      "unknown_run": {
+        "run_id": "defense-absent-run",
+        "result_http": 404,
+        "map_http": 404
+      },
+      "ui_after_restart": {
+        "T-01": {
+          "run_id": "99d11f58-d29d-4ac5-9674-8778f8452dbf",
+          "area_ha": {
+            "Яр.пшеница мягкая": 160,
+            "Горох": 80
+          },
+          "same_assignments": true,
+          "png_loaded": true,
+          "interactive_contours": 6,
+          "map_click_to_render_s": 0.333,
+          "returned_to_same_run": true
+        },
+        "T-02": {
+          "run_id": "83c83e0c-ab54-4fde-b1f2-614b8672032a",
+          "area_ha": {
+            "Горох": 160,
+            "Яр.пшеница мягкая": 80
+          },
+          "same_assignments": true,
+          "png_loaded": true,
+          "interactive_contours": 6,
+          "map_click_to_render_s": 0.233,
+          "returned_to_same_run": true
+        },
+        "unknown_run_message": true,
+        "unknown_run_has_other_plan": false
+      }
+    },
+    "T-06": {
+      "imports": [
+        {
+          "version": "v1",
+          "http": 201,
+          "elapsed_s": 0.113,
+          "snapshot_id": "7d26968e-0823-40dd-bc43-970f034be0fa",
+          "rules_version": "demo-rules-1",
+          "imported_at": "2026-12-04T17:11:55.591818Z"
+        },
+        {
+          "version": "v1",
+          "http": 200,
+          "elapsed_s": 0.067,
+          "snapshot_id": "7d26968e-0823-40dd-bc43-970f034be0fa",
+          "rules_version": "demo-rules-1",
+          "imported_at": "2026-12-04T17:11:55.591818Z"
+        },
+        {
+          "version": "v2",
+          "http": 201,
+          "elapsed_s": 0.116,
+          "snapshot_id": "8ee7b20e-398f-41f0-bba8-406d04fa14eb",
+          "rules_version": "demo-rules-1",
+          "imported_at": "2026-12-04T17:11:56.482040Z"
+        },
+        {
+          "version": "v1",
+          "http": 503,
+          "elapsed_s": 4.175,
+          "detail": "ERP недоступна"
+        },
+        {
+          "version": "v1",
+          "http": 200,
+          "elapsed_s": 0.064,
+          "snapshot_id": "7d26968e-0823-40dd-bc43-970f034be0fa",
+          "rules_version": "demo-rules-1",
+          "imported_at": "2026-12-04T17:11:55.591818Z"
+        },
+        {
+          "version": "v2",
+          "http": 200,
+          "elapsed_s": 0.051,
+          "snapshot_id": "8ee7b20e-398f-41f0-bba8-406d04fa14eb",
+          "rules_version": "demo-rules-1",
+          "imported_at": "2026-12-04T17:11:56.482040Z"
+        }
+      ],
+      "after_restart_while_erp_offline": {
+        "v2": "8ee7b20e-398f-41f0-bba8-406d04fa14eb",
+        "v1": "7d26968e-0823-40dd-bc43-970f034be0fa"
+      },
+      "same_snapshot_payloads": true
+    },
+    "T-10": {
+      "first_run_id": "99d11f58-d29d-4ac5-9674-8778f8452dbf",
+      "job_id": "4054aaf2-0a03-49eb-92a9-c77dad37ab9b",
+      "run_id": "4054aaf2-0a03-49eb-92a9-c77dad37ab9b",
+      "enqueue_http": 202,
+      "job_status": "done",
+      "solver_status": "OPTIMAL",
+      "finished_at": "2026-12-04T17:12:52.299411+00:00",
+      "submitted_to_done_observed_s": 2.904,
+      "status_get_after_run_s": 0.052,
+      "attempts": 1,
+      "same_comparison": true,
+      "same_objective": true,
+      "objective_value": 1202,
+      "same_geometry": true,
+      "same_field_assignments": false,
+      "different_fields": {
+        "DEMO-06": {
+          "first": "Яр.пшеница мягкая",
+          "repeat": "Горох"
+        },
+        "DEMO-04": {
+          "first": "Горох",
+          "repeat": "Яр.пшеница мягкая"
+        }
+      },
+      "validation": {
+        "errors": [],
+        "is_valid": true
+      },
+      "same_png": false,
+      "saved_plan": {
+        "run_id": "4054aaf2-0a03-49eb-92a9-c77dad37ab9b",
+        "comparison": [
+          {
+            "farm": "test farming",
+            "actual": 160.0,
+            "target": 160,
+            "culture": "Яр.пшеница мягкая",
+            "percent": 100.0
+          },
+          {
+            "farm": "test farming",
+            "actual": 80.0,
+            "target": 80,
+            "culture": "Горох",
+            "percent": 100.0
+          }
+        ],
+        "result_sha256": "7ead3394fa90d2666fb462fa3ed871b722b309ef7c3fb678e03d130e0ce666fa",
+        "snapshot_version": null,
+        "map": {
+          "contours": 6,
+          "assignments": {
+            "DEMO-04": "Яр.пшеница мягкая",
+            "DEMO-03": "Яр.пшеница мягкая",
+            "DEMO-01": "Яр.пшеница мягкая",
+            "DEMO-06": "Горох",
+            "DEMO-02": "Яр.пшеница мягкая",
+            "DEMO-05": "Горох"
+          },
+          "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420",
+          "map_sha256": "67fc90e5690482f86711838c81d3b42633751ebf8132cf5dd092ec1b3ea5eb0b"
+        },
+        "png_sha256": "523d00f6c54c7c35317a13067331ecc39381bbca7970d6801138cfef5807ad7f",
+        "png_bytes": 24698,
+        "result_get_s": 0.035,
+        "map_get_s": 0.051,
+        "png_post_s": 0.124
+      }
+    },
+    "T-08": {
+      "checked_at_utc": "2026-12-04T17:21:56.603611+00:00",
+      "run_id": "99d11f58-d29d-4ac5-9674-8778f8452dbf",
+      "browser": "131.0.6778.33",
+      "filename": "test_farming_2026-12-04_1711_99d11f58-d29d-4ac5-9674-8778f8452dbf.xlsx",
+      "sheets": [
+        "План",
+        "Сравнение"
+      ],
+      "fields_by_crop": {
+        "Яр.пшеница мягкая": 4,
+        "Горох": 2
+      },
+      "targets_actual_ha_and_percent": {
+        "Горох": [
+          80,
+          80,
+          100
+        ],
+        "Яр.пшеница мягкая": [
+          160,
+          160,
+          100
+        ]
+      }
+    }
+  },
+  "initial_data": {
+    "fields_ha": {
+      "DEMO-01": 40,
+      "DEMO-02": 40,
+      "DEMO-03": 40,
+      "DEMO-04": 40,
+      "DEMO-05": 40,
+      "DEMO-06": 40
+    },
+    "fields_get_s": 0.034,
+    "default_targets_ha": {
+      "Яр.пшеница мягкая": 160.0,
+      "Горох": 80.0
+    },
+    "targets_get_s": 0.053,
+    "fact_map": {
+      "contours": 6,
+      "assignments": {
+        "DEMO-01": "Яр.пшеница мягкая",
+        "DEMO-02": "Яр.пшеница мягкая",
+        "DEMO-03": "Яр.пшеница мягкая",
+        "DEMO-04": "Горох",
+        "DEMO-05": "Горох",
+        "DEMO-06": "Яр.пшеница мягкая"
+      },
+      "geometry_sha256": "144211cd0c083b3056c4238243a20fd0168085f1bb6619919dfe3a3c59867420",
+      "map_sha256": "c801949d216efddab41d1a728ff8ed23c08068d9b9603abe6c240425dc6e0e3e"
+    },
+    "fact_map_get_s": 0.038
+  },
+  "erp_restarted": true,
+  "finished_at_utc": "2026-12-04T17:14:03.110825+00:00",
+  "browser": {
+    "engine": "Chromium (Playwright, headless)",
+    "version": "131.0.6778.33"
+  },
+  "browser_finished_at_utc": "2026-12-04T17:15:49.694548+00:00"
+}

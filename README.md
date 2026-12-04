@@ -4,16 +4,17 @@
 
 ## Запуск на тестовых данных
 
-Понадобятся Docker с Compose v2 и свободные порты 5173, 8000, 5432, 5672 и 15672. Выполните команды из корня репозитория в PowerShell.
+Понадобятся Docker Compose и свободные порты 5173, 8000, 8010, 5432, 5672 и 15672. Выполните команды из корня репозитория в PowerShell.
 
 ```powershell
 $env:SOIL_DATA_DIR = './demo/data'
-docker compose up -d --build
+docker compose --profile erp build backend frontend erp-mock
+docker compose --profile erp up -d --no-build
 docker compose ps
-curl.exe --fail http://localhost:8000/api/health
+curl.exe --fail --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8000/api/health
 ```
 
-В Bash первая команда выглядит как `export SOIL_DATA_DIR=./demo/data`, а для проверки доступности используйте `curl --fail http://localhost:8000/api/health`. У работающего API ответ `{"status":"ok"}`.
+В Bash задайте каталог командой `export SOIL_DATA_DIR=./demo/data` и замените `curl.exe` на `curl`. У работающего API ответ `{"status":"ok"}`. Если `SOIL_DATA_DIR` не задан, Compose использует `./demo/data`. Для файлового сценария можно запустить Compose без профиля `erp`.
 
 Откройте веб-клиент и войдите с логином `admin` и паролем `admin` для локальной демонстрации. Если в вашем `.env` заданы `APP_USERNAME` и `APP_PASSWORD`, используйте их. В меню «План: одно хозяйство» выберите **2026** в поле «Год планирования». Появится «test farming» с шестью полями. Нажмите «Запустить». В первом результате будут 160 га яровой пшеницы и 80 га гороха. [Открыть веб-клиент](http://localhost:5173) · [Открыть Swagger UI](http://localhost:8000/docs)
 

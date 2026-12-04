@@ -1,0 +1,286 @@
+{
+  "test": "T-09",
+  "build": "e97db0dfd61fe6940ca1f1745a955cf4814a5bfa",
+  "verified_at": "2026-12-04T17:13:28.631031+00:00",
+  "criterion": {
+    "read_status": 200,
+    "latency_ms_strict_upper_bound": 300,
+    "batch_jobs": 3,
+    "completion_deadline_s": 60,
+    "result": "OPTIMAL",
+    "process_count": 1
+  },
+  "method": "One Celery worker. Requests sent through the frontend proxy. An HTTP sample is counted only when its time interval intersects started_at–finished_at of a job of that batch. p95 uses nearest rank, rounded up.",
+  "baseline": {
+    "health": {
+      "n": 20,
+      "p95_ms": 33,
+      "max_ms": 34
+    },
+    "fields": {
+      "n": 20,
+      "p95_ms": 50,
+      "max_ms": 61
+    },
+    "history": {
+      "n": 20,
+      "p95_ms": 66,
+      "max_ms": 78
+    }
+  },
+  "during_calculation": {
+    "health": {
+      "n": 33,
+      "p95_ms": 50,
+      "max_ms": 52
+    },
+    "fields": {
+      "n": 28,
+      "p95_ms": 59,
+      "max_ms": 61
+    },
+    "history": {
+      "n": 22,
+      "p95_ms": 85,
+      "max_ms": 94
+    }
+  },
+  "enqueue": {
+    "n": 18,
+    "p95_ms": 108,
+    "max_ms": 108
+  },
+  "queue_wait": {
+    "n": 18,
+    "p95_ms": 784,
+    "max_ms": 784
+  },
+  "worker_to_commit": {
+    "n": 18,
+    "p95_ms": 528,
+    "max_ms": 528
+  },
+  "batches": [
+    {
+      "jobs": [
+        {
+          "job_id": "995a31d8-fbb3-42e4-a800-4c8bc9f32601",
+          "created_at": "2026-12-04T17:13:23.320775+00:00",
+          "started_at": "2026-12-04T17:13:23.367695+00:00",
+          "finished_at": "2026-12-04T17:13:23.500982+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "3bad4402-86e5-46f3-bcd1-1a510696745b",
+          "created_at": "2026-12-04T17:13:23.333482+00:00",
+          "started_at": "2026-12-04T17:13:23.530073+00:00",
+          "finished_at": "2026-12-04T17:13:23.713043+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "248b072c-09f0-4b9e-9c6c-899d64b0a87f",
+          "created_at": "2026-12-04T17:13:23.342405+00:00",
+          "started_at": "2026-12-04T17:13:23.757956+00:00",
+          "finished_at": "2026-12-04T17:13:23.897670+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        }
+      ],
+      "enqueued_before_first_finish": 3,
+      "overlap_count": 14
+    },
+    {
+      "jobs": [
+        {
+          "job_id": "30532cd3-ea18-49a9-8f45-80de868761a8",
+          "created_at": "2026-12-04T17:13:24.129508+00:00",
+          "started_at": "2026-12-04T17:13:24.185420+00:00",
+          "finished_at": "2026-12-04T17:13:24.322347+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "3c5f064c-b4d9-4e49-ae90-3f3931a7515e",
+          "created_at": "2026-12-04T17:13:24.139927+00:00",
+          "started_at": "2026-12-04T17:13:24.374043+00:00",
+          "finished_at": "2026-12-04T17:13:24.901773+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "a59fab10-5332-4878-bc5e-9b826ec1f903",
+          "created_at": "2026-12-04T17:13:24.160536+00:00",
+          "started_at": "2026-12-04T17:13:24.944486+00:00",
+          "finished_at": "2026-12-04T17:13:25.085425+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        }
+      ],
+      "enqueued_before_first_finish": 3,
+      "overlap_count": 34
+    },
+    {
+      "jobs": [
+        {
+          "job_id": "d86fbe37-4794-451c-b260-083dde3a25ff",
+          "created_at": "2026-12-04T17:13:25.847804+00:00",
+          "started_at": "2026-12-04T17:13:25.907015+00:00",
+          "finished_at": "2026-12-04T17:13:26.036632+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "46bf9737-7599-40f5-90b7-b5259d8fad04",
+          "created_at": "2026-12-04T17:13:25.858651+00:00",
+          "started_at": "2026-12-04T17:13:26.074527+00:00",
+          "finished_at": "2026-12-04T17:13:26.203424+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "e57e6989-6353-48d7-be22-741680401da7",
+          "created_at": "2026-12-04T17:13:25.847631+00:00",
+          "started_at": "2026-12-04T17:13:26.245658+00:00",
+          "finished_at": "2026-12-04T17:13:26.389051+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        }
+      ],
+      "enqueued_before_first_finish": 3,
+      "overlap_count": 6
+    },
+    {
+      "jobs": [
+        {
+          "job_id": "773201ce-117a-4117-99a6-1109c5c1e0d0",
+          "created_at": "2026-12-04T17:13:26.660260+00:00",
+          "started_at": "2026-12-04T17:13:26.684999+00:00",
+          "finished_at": "2026-12-04T17:13:26.829627+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "1dcab7aa-9be3-4903-9d06-fd227002dc86",
+          "created_at": "2026-12-04T17:13:26.670238+00:00",
+          "started_at": "2026-12-04T17:13:26.873716+00:00",
+          "finished_at": "2026-12-04T17:13:27.039625+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "b10e4635-c13b-47a2-9fed-2b2e08a365de",
+          "created_at": "2026-12-04T17:13:26.690942+00:00",
+          "started_at": "2026-12-04T17:13:27.067551+00:00",
+          "finished_at": "2026-12-04T17:13:27.205545+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        }
+      ],
+      "enqueued_before_first_finish": 3,
+      "overlap_count": 8
+    },
+    {
+      "jobs": [
+        {
+          "job_id": "3c661742-c6eb-4b32-a20d-f4a476cc3068",
+          "created_at": "2026-12-04T17:13:27.447244+00:00",
+          "started_at": "2026-12-04T17:13:27.475503+00:00",
+          "finished_at": "2026-12-04T17:13:27.608857+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "6f58f3a8-8458-4728-be67-ec2049c0ebd4",
+          "created_at": "2026-12-04T17:13:27.457068+00:00",
+          "started_at": "2026-12-04T17:13:27.644489+00:00",
+          "finished_at": "2026-12-04T17:13:27.783872+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "1c57d61d-313f-4a39-8d08-3aac3bbe99b4",
+          "created_at": "2026-12-04T17:13:27.469648+00:00",
+          "started_at": "2026-12-04T17:13:27.827642+00:00",
+          "finished_at": "2026-12-04T17:13:27.996351+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        }
+      ],
+      "enqueued_before_first_finish": 3,
+      "overlap_count": 10
+    },
+    {
+      "jobs": [
+        {
+          "job_id": "11f8867b-8ce3-4706-a5df-107e8a14fe4d",
+          "created_at": "2026-12-04T17:13:28.258647+00:00",
+          "started_at": "2026-12-04T17:13:28.285436+00:00",
+          "finished_at": "2026-12-04T17:13:28.439072+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "fe848d09-5a21-4863-b454-5c5c901afc81",
+          "created_at": "2026-12-04T17:13:28.274243+00:00",
+          "started_at": "2026-12-04T17:13:28.494124+00:00",
+          "finished_at": "2026-12-04T17:13:28.664182+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        },
+        {
+          "job_id": "59ea224c-7f55-44f1-87f1-b23a9a7a8a85",
+          "created_at": "2026-12-04T17:13:28.298797+00:00",
+          "started_at": "2026-12-04T17:13:28.719788+00:00",
+          "finished_at": "2026-12-04T17:13:28.945100+00:00",
+          "status": "done",
+          "attempts": 1,
+          "process_count": 1,
+          "solver_status": "OPTIMAL"
+        }
+      ],
+      "enqueued_before_first_finish": 3,
+      "overlap_count": 11
+    }
+  ],
+  "observed": {
+    "optimal_jobs": 18,
+    "max_created_to_finished_ms": 925,
+    "active_read_http_200": 83
+  }
+}

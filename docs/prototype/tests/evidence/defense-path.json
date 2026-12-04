@@ -1,0 +1,123 @@
+{
+  "rehearsal": {
+    "file_ms": 12353,
+    "erp_ms": 7283,
+    "includes_talk": false
+  },
+  "build": "e97db0dfd61fe6940ca1f1745a955cf4814a5bfa",
+  "renderer": "Chromium 131, Playwright 1.49.1",
+  "warmups": 3,
+  "sessions": "One authorized browser, no other clients exercising the fixture during this measurement",
+  "exclusions": "Human reading time and OSM tiles. Polygon layers are displayed.",
+  "method": "Wall-clock from initiating each scripted UI action to the verified browser state. Nearest-rank p95 rounded up.",
+  "steps": {
+    "fields_in_form": {
+      "n": 20,
+      "p95_ms": 844,
+      "max_ms": 992,
+      "samples_ms": [
+        843.295,
+        554.259,
+        629.297,
+        790.963,
+        759.752,
+        542.643,
+        991.536,
+        612.373,
+        541.507,
+        664.978,
+        699.018,
+        642.112,
+        569.791,
+        675.597,
+        606.23,
+        731.459,
+        575.623,
+        560.205,
+        712.86,
+        625.306
+      ]
+    },
+    "edit_goals": {
+      "n": 20,
+      "p95_ms": 127,
+      "max_ms": 143,
+      "samples_ms": [
+        84.058,
+        79.953,
+        77.98,
+        93.206,
+        77.827,
+        90.003,
+        103.968,
+        81.656,
+        76.735,
+        78.811,
+        108.506,
+        110.005,
+        85.334,
+        84.698,
+        77.764,
+        142.38,
+        88.283,
+        84.895,
+        126.454,
+        77.1
+      ]
+    },
+    "submit_to_validated_table": {
+      "n": 20,
+      "p95_ms": 2693,
+      "max_ms": 2723,
+      "samples_ms": [
+        2565.624,
+        2613.167,
+        2578.501,
+        2567.412,
+        2536.873,
+        2665.878,
+        2612.073,
+        2516.391,
+        2590.852,
+        2692.969,
+        2579.051,
+        2601.672,
+        2651.939,
+        2679.134,
+        2508.956,
+        2644.421,
+        2722.068,
+        2601.033,
+        2555.396,
+        2567.233
+      ]
+    },
+    "open_saved_table_and_map": {
+      "n": 20,
+      "p95_ms": 1514,
+      "max_ms": 1761,
+      "samples_ms": [
+        1035.303,
+        1760.724,
+        1257.797,
+        1197.954,
+        945.629,
+        1431.339,
+        971.238,
+        1069.172,
+        1513.603,
+        1510.493,
+        1238.398,
+        1018.607,
+        1104.496,
+        1196.127,
+        1041.51,
+        1176.933,
+        1280.927,
+        1262.698,
+        1032.442,
+        1423.789
+      ]
+    }
+  }
+}
