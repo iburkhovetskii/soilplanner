@@ -1,0 +1,39 @@
+{
+  "case_id": "T-06",
+  "run_id": "R-09",
+  "verified_at": "2026-12-04T09:44:22.935566+00:00",
+  "build": "8bfe6a8 + feature/erp-snapshot-import working tree",
+  "farm": "test farming",
+  "farm_id": "demo-farm",
+  "season": 2026,
+  "versions": {
+    "v1": {
+      "snapshot_id": "7db44a66-82a1-4058-a508-01830c623536",
+      "rules_version": "demo-rules-1",
+      "fields": 6,
+      "DEMO-03_treatments": 0,
+      "first_import_http": 201,
+      "repeat_import_http": 200,
+      "source_equals_stored": true,
+      "stored_json_sha256": "ac5840b332a18f6fd3611c99066d3174f882f63b2340b418e63a3195399afc73"
+    },
+    "v2": {
+      "snapshot_id": "46811494-3f5f-4038-b103-2adcee846e2f",
+      "rules_version": "demo-rules-1",
+      "fields": 6,
+      "DEMO-03_treatments": 1,
+      "first_import_http": 201,
+      "repeat_import_http": 200,
+      "source_equals_stored": true,
+      "stored_json_sha256": "e6feb22624a6a45a557f7a49ebbedc7da7dd729f6599d891f11bd2fe7de4aceb"
+    }
+  },
+  "erp_offline": {
+    "import_http": 503,
+    "after_postgres_and_backend_restart": {
+      "list_http": 200,
+      "read_each_http": 200,
+      "saved_content_matches": true
+    }
+  }
+}

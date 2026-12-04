@@ -1,2 +1,2 @@
 factor_id,order,texture,raw_range,lo,hi,zone,k,max_weight,score
-predecessor_value,1,,Бобовые культуры в истории,-inf,inf,Учебная зона,1,1,1
+predecessor_value,1,,Бобовые культуры в истории,-inf,inf,Тестовая зона,1,1,1

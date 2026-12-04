@@ -14,6 +14,8 @@ class Settings(BaseSettings):
 
     # Data
     data_dir: Path = Path(__file__).parent.parent / "data"
+    erp_base_url: str = "http://127.0.0.1:8010"
+    erp_timeout_seconds: float = 10.0
 
     # Logs & results (могут монтироваться как volume; переопределяются env
     # LOGS_DIR / RESULTS_DIR)

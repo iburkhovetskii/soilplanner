@@ -1,4 +1,4 @@
-"""HTTP-контракт учебной ERP, включая повторное чтение снимка по его версии."""
+"""HTTP-контракт тестовой ERP, включая повторное чтение снимка по его версии."""
 from copy import deepcopy
 
 import pytest
@@ -23,7 +23,7 @@ def test_catalog_points_to_complete_snapshots(client):
     response = client.get("/api/v1/farms")
     assert response.status_code == 200
     farm = next(farm for farm in response.json() if farm["farm_id"] == "demo-farm")
-    assert farm["name"] == "Учебное хозяйство"
+    assert farm["name"] == "test farming"
     versions = {entry["version"] for entry in farm["snapshots"] if entry["season"] == 2026}
     assert {"v1", "v2"} <= versions
 
